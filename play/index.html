@@ -492,9 +492,9 @@ function genExtra(kind,pos,seq){const d=Math.min(1,pos/1000);
         if(turnsLeft>0&&R()<.35){st.push(['s',200],[pick(['R','L'])]);turnsLeft--;feat+=.4}}
       st.push(['s',260],['@','h'],['s',480]);tracks=[C(0,0,'n',W,0,st)];pucks=[['t',340,rr(-.15,.15)*W]];holes=[['h',280,0]]}
     else if(kind==='loop'){// loop-de-loops on long straights: hit them hard enough to go all the way round
-      const st=[['@','t'],['s',Math.round(rr(900,1100))]],loops=[['t',Math.round(rr(560,700)),0,'t',Math.round(rr(560,700))+10,0,Math.round(W*.46)]];
+      const st=[['@','t'],['s',Math.round(rr(900,1100))]],loops=[['t',Math.round(rr(560,700)),0,'t',Math.round(rr(560,700))+10,0,46]];
       loops[0][4]=loops[0][1]+10;const two=R()<.3+d*.5;
-      if(two){const tn=pick(['R','L']);st.push([tn],['@','l2'],['s',Math.round(rr(900,1100))]);loops.push(['l2',380,0,'l2',390,0,Math.round(W*.46)]);feat+=.6}
+      if(two){const tn=pick(['R','L']);st.push([tn],['@','l2'],['s',Math.round(rr(900,1100))]);loops.push(['l2',380,0,'l2',390,0,46]);feat+=.6}
       else if(R()<.5){st.push([pick(['R','L'])],['@','e'],['s',Math.round(rr(420,560))]);feat+=.4}
       st.push(['@','h'],['s',460]);tracks=[C(0,0,'n',W,0,st)];pucks=[['t',330,0]];holes=[['h',300,0]];extra.loops=loops;feat+=1.2+loops.length*.4;
       if(R()<d*.6)addObs('h',200,W,1)}
@@ -517,7 +517,7 @@ function genExtra(kind,pos,seq){const d=Math.min(1,pos/1000);
     return L}
   return null}
 
-// the campaign: the original 1,000 holes keep their order; 500 new ones are mixed in among them (the first 10 stay as they are)
+// the campaign: the original 500 holes keep their order; 500 new ones are mixed in among them (the first 10 stay as they are)
 const LEVELS=[];{const OLD=[];for(let n=1;n<=500;n++)OLD.push(genLevel(n));
   const kinds=[];for(const[k,c]of[['board',100],['ramp',90],['loop',80],['stack',80],['ptun',70],['spiral',80]])for(let i=0;i<c;i++)kinds.push(k);
   const r=mulberry(20261202);for(let i=kinds.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[kinds[i],kinds[j]]=[kinds[j],kinds[i]]}
@@ -1419,9 +1419,13 @@ function cyl(x,y,z,r,H,side,top,ringCol,f){f=f||0;const[bx,by]=proj(x,y,z),[tx,t
   ctx.strokeStyle=ringCol(.18+f*.4);ctx.lineWidth=14+f*12;ctx.beginPath();ctx.ellipse(tx,ty,r*.92,ry*.92,0,0,6.2832);ctx.stroke();
   const tg=ctx.createRadialGradient(tx-r*.35,ty-ry*.5,1,tx,ty,r);tg.addColorStop(0,'#3a4060');tg.addColorStop(1,top);ctx.fillStyle=tg;ctx.beginPath();ctx.ellipse(tx,ty,r,ry,0,0,6.2832);ctx.fill();
   ctx.strokeStyle=f>.05?'#fff':ringCol(1);ctx.lineWidth=3.5;ctx.stroke();ctx.fillStyle='rgba(255,255,255,.5)';ctx.beginPath();ctx.ellipse(tx-r*.35,ty-ry*.35,r*.28,ry*.18,-.3,0,6.2832);ctx.fill()}
-function drawLoop(l){const px=-l.dy,py=l.dx,N=40,hue=TT*.15;for(const sd of[-1,1]){const pts=[];for(let k=0;k<=N;k++){const a=k/N*6.2832,f=l.R*Math.sin(a);pts.push(proj(l.x+l.dx*f+px*sd*l.hw,l.y+l.dy*f+py*sd*l.hw,l.z+l.R*(1-Math.cos(a))))}
-    for(const[w,al]of[[14,.12],[6,.35],[2.4,1]]){ctx.lineWidth=w;for(let k=1;k<pts.length;k++){ctx.strokeStyle=tc(hue+k/N,al,.3);seg(...pts[k-1],...pts[k])}}}
-  for(let k=0;k<N;k+=4){const a=k/N*6.2832,f=l.R*Math.sin(a),z=l.z+l.R*(1-Math.cos(a));ctx.strokeStyle=tc(hue+k/N,.35,.2);ctx.lineWidth=2;seg(...proj(l.x+l.dx*f+px*l.hw,l.y+l.dy*f+py*l.hw,z),...proj(l.x+l.dx*f-px*l.hw,l.y+l.dy*f-py*l.hw,z))}}
+function drawLoop(l){const px=-l.dy,py=l.dx,N=48,hue=TT*.15,ring=sd=>{const pts=[];for(let k=0;k<=N;k++){const a=k/N*6.2832,f=l.R*Math.sin(a);pts.push(proj(l.x+l.dx*f+px*sd*l.hw,l.y+l.dy*f+py*sd*l.hw,l.z+l.R*(1-Math.cos(a))))}return pts};
+  const A=ring(-1),B=ring(1);
+  // the track surface running up and over: far half first, then the near half
+  const band=(k0,k1,col)=>{for(let k=k0;k<k1;k++){polyPath([A[k],A[k+1],B[k+1],B[k]]);ctx.fillStyle=col(k);ctx.fill()}};
+  band(N/4|0,(3*N/4)|0,k=>`rgba(${14+Math.round(8*Math.sin(k)) },16,34,.96)`);band(0,N/4|0,()=>'rgba(10,11,24,.9)');band((3*N/4)|0,N,()=>'rgba(10,11,24,.9)');
+  for(let k=0;k<N;k+=3){ctx.strokeStyle=tc(hue+k/N,.28,.25);ctx.lineWidth=1.5;seg(...A[k],...B[k])}
+  for(const pts of[A,B])for(const[w,al]of[[12,.12],[5,.4],[2.2,1]]){ctx.lineWidth=w;for(let k=1;k<pts.length;k++){ctx.strokeStyle=tc(hue+k/N,al,.3);seg(...pts[k-1],...pts[k])}}}
 function drawArch(x,y,dx,dy,z,W,R,col){const px=-dy,py=dx,H=R+26,bx=x,by=y;const box=[[bx-px*W,by-py*W],[bx+px*W,by+py*W],[bx+px*W-dx*40,by+py*W-dy*40],[bx-px*W-dx*40,by-py*W-dy*40]];
   ctx.fillStyle='hsla(195,70%,10%,1)';for(let k=0;k<4;k++){const a=box[k],b=box[(k+1)%4];polyPath([proj(a[0],a[1],z),proj(b[0],b[1],z),proj(b[0],b[1],z+H),proj(a[0],a[1],z+H)]);ctx.fill()}
   polyPath(box.map(q=>proj(q[0],q[1],z+H)));ctx.fillStyle='hsla(195,80%,16%,1)';ctx.fill();ctx.strokeStyle=col;ctx.lineWidth=3;ctx.stroke();
@@ -1950,7 +1954,7 @@ function autoPlay(i,cap){start(i);G.introT=0;const max=cap||G.L.max;let moves=0;
     moves++;const st=G.striker;res.log=res.log||[];const pk2=G.bodies.find(b=>b.type==='puck'&&b.alive&&!b.sink);res.log.push([Math.round(best.r),st.alive?1:0,st.sink?1:0,pk2?Math.round(pathDist(pk2.x,pk2.y,pk2.z,G.holes[0])):0]);
     if(pucksLeft()===0){res.won=1;break}}
   res.moves=moves;res.left=pucksLeft();return res}
-window.__pt={railStyle,get view(){return view},pathDist,zenSearch,LEVELS,autoPlay,genLevel,starSfx,win,drawPrediction,takeSnap,applySnap,setDrag:v=>{drag=v},predict,MAP,masterShot,preLevel,earnBooster,getPower,zenAim,placeOrbs,freeStart,crStep,render,camFrame,get view(){return view},step,still,pucksLeft:()=>pucksLeft(),start,shoot,get G(){return G},LEVELS,under,zAt,integrate};
+window.__pt={proj:(...a)=>proj(...a),railStyle,get view(){return view},pathDist,zenSearch,LEVELS,autoPlay,genLevel,starSfx,win,drawPrediction,takeSnap,applySnap,setDrag:v=>{drag=v},predict,MAP,masterShot,preLevel,earnBooster,getPower,zenAim,placeOrbs,freeStart,crStep,render,camFrame,get view(){return view},step,still,pucksLeft:()=>pucksLeft(),start,shoot,get G(){return G},LEVELS,under,zAt,integrate};
 resize();show('home');requestAnimationFrame(frame);
 }
 </script>
