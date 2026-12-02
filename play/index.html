@@ -1449,9 +1449,10 @@ function drawLoop(l){const px=-l.dy,py=l.dx,N=64,hue=TT*.15,T=16,wring=(sd,h0=0)
   const top='rgb(11,11,24)',under='rgb(20,15,48)',edge='rgb(46,30,104)';
   const isUp=k=>Math.sign(area([A[k],A[k+1],B[k+1],B[k]]))===ref;
   // each section in two passes (hidden faces and edges, then the faces you see) so neighbours never overlap into stripes
-  const section=ks=>{for(const k of ks){if(isUp(k))fill([A2[k],A2[k+1],B2[k+1],B2[k]],under);else fill([A[k],A[k+1],B[k+1],B[k]],top)}
+  const shade=k=>{const a=(k+.5)/N*6.2832,v=.5-.5*Math.cos(a);return`rgb(${Math.round(14+22*v)},${Math.round(13+14*v)},${Math.round(30+40*v)})`};
+  const section=ks=>{for(const k of ks){if(isUp(k))fill([A2[k],A2[k+1],B2[k+1],B2[k]],under);else fill([A[k],A[k+1],B[k+1],B[k]],shade(k))}
     for(const k of ks){fill([A[k],A[k+1],A2[k+1],A2[k]],edge);fill([B[k],B[k+1],B2[k+1],B2[k]],edge)}
-    for(const k of ks){if(isUp(k)){fill([A[k],A[k+1],B[k+1],B[k]],top);if(k%4===0){ctx.strokeStyle=tc(hue+k/N,.22,.25);ctx.lineWidth=1.5;seg(...A[k],...B[k])}}else fill([A2[k],A2[k+1],B2[k+1],B2[k]],under)}};
+    for(const k of ks){if(isUp(k))fill([A[k],A[k+1],B[k+1],B[k]],shade(k));else fill([A2[k],A2[k+1],B2[k+1],B2[k]],under)}};
   {const lip=(o,d)=>{const P=(f,lat)=>proj(l.x+l.dx*f+px*lat,l.y+l.dy*f+py*lat,l.z);polyPath([P(0,o-l.hw+9),P(0,o+l.hw-9),P(d,o+l.hw-9),P(d,o-l.hw+9)]);ctx.fillStyle=top;ctx.fill()};lip(0,-10);lip(l.sh||0,10)}
   // paint far-to-near: split the loop into runs of neighbouring slices that keep the same depth order,
   // draw each run's track and then its rails as unbroken strokes, so near track hides far rails and nothing shows a seam
