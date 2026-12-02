@@ -506,9 +506,9 @@ function genExtra(kind,pos,seq){const d=Math.min(1,pos/1000);
     else if(kind==='loop'){// separate lanes: the only way across is up and over a corkscrew loop
       const LW=Math.round(rr(124,140)),hw=LW/2,n=R()<.25+d*.5?2:1,tr=[],loops=[];let x=0,y=0,side=sd();
       const RL=Math.round(rr(105,125)),EX=RL+40;
-      for(let i=0;i<=n;i++){const mk0=i?'u'+i:'t',st=[['@',mk0],i?['s',Math.round(rr(420,560))+EX]:['s',Math.round(rr(620,760))]];
+      for(let i=0;i<=n;i++){const mk0=i?'u'+i:'t',st=[['@',mk0],i?['s',Math.round(rr(420,560)),'backopen']:['s',Math.round(rr(620,760))]];
         if(i&&R()<.35)st.push(['J',240,Math.round(LW*.5*sd())],['s',200]);
-        if(i<n)st.push(['s',160],['@','lp'+i],['s',EX]);else st.push(['@','h'],['s',440]);
+        if(i<n)st.push(['s',160,'endopen'],['@','lp'+i]);else st.push(['@','h'],['s',440]);
         tr.push(C(x,y,'n',LW,0,st));
         if(i<n){const sh=side*(LW+Math.round(rr(50,80)));loops.push(['lp'+i,0,0,'lp'+i,10,0,hw,sh,RL]);
           tr[tr.length-1]._sh=sh;side=-side}}
@@ -516,7 +516,7 @@ function genExtra(kind,pos,seq){const d=Math.min(1,pos/1000);
       tracks=[tr[0]];extra.loops=loops;pucks=[['t',330,0]];holes=[['h',300,0]];
       const L0=Object.assign({},L,{tracks:[tr[0]],tee,pucks,holes:[['t',100,0]]});
       for(let i=1;i<=n;i++){const M=resolveLevel(Object.assign({},L0,{tracks:tracks.slice(),loops:[[ 'lp'+(i-1),0,0 ]]})).loops[0],sh=loops[i-1][7];
-        tr[i].chain[0]=M[0]+sh;tr[i].chain[1]=M[1]+EX;tracks.push(tr[i])}
+        tr[i].chain[0]=M[0]+sh;tr[i].chain[1]=M[1];tracks.push(tr[i])}
       feat+=1.4+n*.6;if(R()<d*.6)addObs('h',200,LW,1)}
     else if(kind==='stack'){// sink it, it falls to a platform below, sink it again (two or three stages)
       const stages=R()<.35+d*.4?3:2,side=sd(),tr=[],tun=[];let x=0,z=0;
@@ -1439,9 +1439,10 @@ function cyl(x,y,z,r,H,side,top,ringCol,f){f=f||0;const[bx,by]=proj(x,y,z),[tx,t
   ctx.strokeStyle=ringCol(.18+f*.4);ctx.lineWidth=14+f*12;ctx.beginPath();ctx.ellipse(tx,ty,r*.92,ry*.92,0,0,6.2832);ctx.stroke();
   const tg=ctx.createRadialGradient(tx-r*.35,ty-ry*.5,1,tx,ty,r);tg.addColorStop(0,'#3a4060');tg.addColorStop(1,top);ctx.fillStyle=tg;ctx.beginPath();ctx.ellipse(tx,ty,r,ry,0,0,6.2832);ctx.fill();
   ctx.strokeStyle=f>.05?'#fff':ringCol(1);ctx.lineWidth=3.5;ctx.stroke();ctx.fillStyle='rgba(255,255,255,.5)';ctx.beginPath();ctx.ellipse(tx-r*.35,ty-ry*.35,r*.28,ry*.18,-.3,0,6.2832);ctx.fill()}
-function drawLoop(l){const px=-l.dy,py=l.dx,N=64,hue=TT*.15,T=16,ring=(sd,h0=0)=>{const pts=[];for(let k=0;k<=N;k++){const h=h0<0?h0*Math.min(1,k/4,(N-k)/4):h0,a=k/N*6.2832,f=l.R*Math.sin(a)-h*Math.sin(a);const t=k/N,o=sd*l.hw+(l.sh||0)*t*t*(3-2*t);pts.push(proj(l.x+l.dx*f+px*o,l.y+l.dy*f+py*o,l.z+l.R*(1-Math.cos(a))+h*Math.cos(a)))}return pts};
+function drawLoop(l){const px=-l.dy,py=l.dx,N=64,hue=TT*.15,T=16,wring=(sd,h0=0)=>{const pts=[];for(let k=0;k<=N;k++){const h=h0<0?h0*Math.min(1,k/4,(N-k)/4):h0,a=k/N*6.2832,f=l.R*Math.sin(a)-h*Math.sin(a);const t=k/N,o=sd*l.hw+(l.sh||0)*t*t*(3-2*t);pts.push([l.x+l.dx*f+px*o,l.y+l.dy*f+py*o,l.z+l.R*(1-Math.cos(a))+h*Math.cos(a)])}return pts},ring=(sd,h0=0)=>wring(sd,h0).map(q=>proj(...q));
   // a solid track: riding surface, underside T below it, and the two edges joining them
   const A=ring(-1),B=ring(1),A2=ring(-1,-T),B2=ring(1,-T);
+  const WA=wring(-1),WB=wring(1),WA2=wring(-1,-T),WB2=wring(1,-T);
   const area=q=>{let s=0;for(let k=0;k<q.length;k++){const a=q[k],b=q[(k+1)%q.length];s+=a[0]*b[1]-b[0]*a[1]}return s};
   const ref=Math.sign(area([A[0],A[1],B[1],B[0]])||area([A[1],A[2],B[2],B[1]]))||1;
   const fill=(q,c)=>{polyPath(q);ctx.fillStyle=c;ctx.fill();ctx.strokeStyle=c;ctx.lineWidth=1.2;ctx.stroke()};
@@ -1451,9 +1452,26 @@ function drawLoop(l){const px=-l.dy,py=l.dx,N=64,hue=TT*.15,T=16,ring=(sd,h0=0)=
   const section=ks=>{for(const k of ks){if(isUp(k))fill([A2[k],A2[k+1],B2[k+1],B2[k]],under);else fill([A[k],A[k+1],B[k+1],B[k]],top)}
     for(const k of ks){fill([A[k],A[k+1],A2[k+1],A2[k]],edge);fill([B[k],B[k+1],B2[k+1],B2[k]],edge)}
     for(const k of ks){if(isUp(k)){fill([A[k],A[k+1],B[k+1],B[k]],top);if(k%4===0){ctx.strokeStyle=tc(hue+k/N,.22,.25);ctx.lineWidth=1.5;seg(...A[k],...B[k])}}else fill([A2[k],A2[k+1],B2[k+1],B2[k]],under)}};
-  const q1=N/4|0,q3=(3*N/4)|0,rg=(a,b)=>{const r=[];for(let k=a;k<b;k++)r.push(k);return r};
-  section(rg(q1,q3));section(rg(0,q1));section(rg(q3,N).reverse());
-  ctx.lineCap='butt';for(const pts of[ring(-1,10),ring(1,10)])for(const[w,al]of[[24,.1],[9,.3],[3.2,1]]){ctx.lineWidth=w;for(let k=1;k<pts.length;k++){ctx.strokeStyle=tc(hue+k/N,al,.3);seg(...pts[k-1],...pts[k])}}ctx.lineCap='round'}
+  {const lip=(o,d)=>{const P=(f,lat)=>proj(l.x+l.dx*f+px*lat,l.y+l.dy*f+py*lat,l.z);polyPath([P(0,o-l.hw+9),P(0,o+l.hw-9),P(d,o+l.hw-9),P(d,o-l.hw+9)]);ctx.fillStyle=top;ctx.fill()};lip(0,-10);lip(l.sh||0,10)}
+  // paint far-to-near: split the loop into runs of neighbouring slices that keep the same depth order,
+  // draw each run's track and then its rails as unbroken strokes, so near track hides far rails and nothing shows a seam
+  const ct=Math.sqrt(Math.max(0,1-FI*FI)),RA=ring(-1,10),RB=ring(1,10),C=proj(l.x+px*(l.sh||0)/2,l.y+py*(l.sh||0)/2,l.z+l.R);
+  const depth=k=>{const a=(k+.5)/N*6.2832,f=l.R*Math.sin(a),t=(k+.5)/N,o=(l.sh||0)*t*t*(3-2*t),x=l.x+l.dx*f+px*o,y=l.y+l.dy*f+py*o;return(x*SY+y*CY)*ct+(l.z+l.R*(1-Math.cos(a)))*FI};
+  // runs where depth keeps going the same way; painted farthest run first
+  const D=[];for(let k=0;k<N;k++)D.push(depth(k));const runs=[];let cur=[0];
+  for(let k=1;k<N;k++){const s1=Math.sign(D[k]-D[k-1]),s0=cur.length>1?Math.sign(D[cur[cur.length-1]]-D[cur[cur.length-2]]):s1;if(s1===s0||s1===0)cur.push(k);else{runs.push(cur);cur=[k]}}runs.push(cur);
+  for(const r of runs)if(r.length>1&&D[r[r.length-1]]<D[r[0]])r.reverse();
+  runs.sort((a,b)=>a.reduce((s,k)=>s+D[k],0)/a.length-b.reduce((s,k)=>s+D[k],0)/b.length);
+  for(const r of runs)section(r);
+  // rails go on last as unbroken strokes; a stretch is skipped only where a nearer part of the track really covers it
+  const pip=(x,y,q)=>{let c=false;for(let a=0,b=q.length-1;a<q.length;b=a++){const[xi,yi]=q[a],[xj,yj]=q[b];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c};
+  const ctD=q=>(q[0]*SY+q[1]*CY)*ct+q[2]*FI,segMin=[];for(let j=0;j<N;j++)segMin.push(Math.min(...[WA[j],WA[j+1],WB[j],WB[j+1],WA2[j],WA2[j+1],WB2[j],WB2[j+1]].map(ctD)));
+  const WR=[wring(-1,10),wring(1,10)];
+  const hid=(P,i)=>{const d=ctD(WR[P===RA?0:1][i]);for(let j=0;j<N;j++){if(Math.abs(j-i)<=10||segMin[j]<=d+30)continue;const[x,y]=P[i];if(pip(x,y,[A[j],A[j+1],B[j+1],B[j]])||pip(x,y,[A2[j],A2[j+1],B2[j+1],B2[j]]))return true}return false};
+  ctx.lineCap='butt';ctx.lineJoin='round';
+  for(const P of[RA,RB]){const vis=P.map((_,i)=>!hid(P,i));ctx.beginPath();let on=false;for(let i=0;i<=N;i++){if(vis[i]&&(i===0||vis[i-1]||true)){const[x,y]=P[i];if(on)ctx.lineTo(x,y);else{ctx.moveTo(x,y);on=true}}else on=false;if(!vis[i])on=false}
+    for(const[w,al]of[[24,.1],[9,.3],[3.2,1]]){let st;if(ctx.createConicGradient){st=ctx.createConicGradient(0,C[0],C[1]);for(let q=0;q<=12;q++)st.addColorStop(q/12,tc(hue+q/12,al,.3))}else st=tc(hue,al,.3);ctx.strokeStyle=st;ctx.lineWidth=w;ctx.stroke()}}
+  ctx.lineCap='round'}
 function drawArch(x,y,dx,dy,z,W,R,col){const px=-dy,py=dx,H=R+26,bx=x,by=y;const box=[[bx-px*W,by-py*W],[bx+px*W,by+py*W],[bx+px*W-dx*40,by+py*W-dy*40],[bx-px*W-dx*40,by-py*W-dy*40]];
   ctx.fillStyle='hsla(195,70%,10%,1)';for(let k=0;k<4;k++){const a=box[k],b=box[(k+1)%4];polyPath([proj(a[0],a[1],z),proj(b[0],b[1],z),proj(b[0],b[1],z+H),proj(a[0],a[1],z+H)]);ctx.fill()}
   polyPath(box.map(q=>proj(q[0],q[1],z+H)));ctx.fillStyle='hsla(195,80%,16%,1)';ctx.fill();ctx.strokeStyle=col;ctx.lineWidth=3;ctx.stroke();
