@@ -416,7 +416,19 @@ const NHOLES=500,LEVELS=[];for(let n=1;n<=NHOLES;n++)LEVELS.push(genLevel(n));
 let save={best:{},stars:{},sound:true,vib:true,eco:false,cam:null};const APPV='0.38';
 try{const s=JSON.parse(localStorage.getItem('plasmania.v3'));if(s)save=Object.assign(save,s)}catch(e){}
 setCam(CAM0);
-const persist=()=>{try{localStorage.setItem('plasmania.v3',JSON.stringify(save))}catch(e){}};
+const persist=()=>{try{localStorage.setItem('plasmania.v3',JSON.stringify(save))}catch(e){};cloudQ()};
+/* ---- Google Play Games (Android app only): achievements, plus a cloud copy of progress so it follows the player to a new phone ---- */
+const GS={on:false,t:0};const GP=()=>window.AndroidApp&&AndroidApp.achieve;
+function cloudQ(){if(!GP()||!GS.on)return;clearTimeout(GS.t);GS.t=setTimeout(()=>{try{AndroidApp.cloudSave(JSON.stringify(save))}catch(e){}},1500)}
+function achieve(k){save.ach=save.ach||{};if(save.ach[k])return;save.ach[k]=1;persist();if(GP())try{AndroidApp.achieve(JSON.stringify([k]))}catch(e){}}
+function achCheck(){const v=Object.values(save.stars||{}),done=v.filter(x=>x>0).length,tot=v.reduce((a,b)=>a+(b|0),0),p3=v.filter(x=>x>=3).length;
+  if(done>=1)achieve('first_hole');for(const n of[10,50,100,250,500])if(done>=n)achieve('holes_'+n);for(const n of[100,500,1500])if(tot>=n)achieve('stars_'+n);if(p3>=1)achieve('three_stars');if(p3>=10)achieve('perfect_10')}
+function cloudMerge(c){if(!c||typeof c!=='object')return;const fresh=!Object.keys(save.stars||{}).length;if(fresh){for(const k in c)if(!['sound','vib','eco'].includes(k))save[k]=c[k];persist();return}
+  const mx=(a,b)=>{a=a||{};for(const k in b||{})a[k]=Math.max(a[k]|0,b[k]|0);return a};save.stars=mx(save.stars,c.stars);save.score=mx(save.score,c.score);save.boost=mx(save.boost,c.boost);save.ach=mx(save.ach,c.ach);save.intro=mx(save.intro,c.intro);save.introHole=mx(save.introHole,c.introHole);
+  save.best=save.best||{};for(const k in c.best||{})save.best[k]=save.best[k]?Math.min(save.best[k],c.best[k]):c.best[k];save.machine=Math.max(save.machine|0,c.machine|0);persist()}
+window.__games={status(ok){GS.on=!!ok;const r=document.querySelector('#sAch small');if(r)r.textContent=ok?'Google Play Games':'Sign in with Google Play Games';if(ok){const a=Object.keys(save.ach||{});if(a.length)try{AndroidApp.achieve(JSON.stringify(a))}catch(e){}cloudQ()}},
+  cloud(txt){try{cloudMerge(JSON.parse(txt));achCheck();if(scene==='levels')showLevels()}catch(e){}}};
+setTimeout(()=>{try{if(GP())AndroidApp.gamesReady();achCheck()}catch(e){}},800);
 
 /* ================= audio ================= */
 let AC=null,lastHit=0;
@@ -635,7 +647,7 @@ function undo(){if(!G||G.over||!G.hist||!G.hist.length)return;if(!G.free){const 
   fx=[];banner('Undo','#3ff0ff');tone(500,.12,'triangle',.08,.6);hud()}
 function resetStriker(){if(!G||G.over)return;const s=G.striker;s.sink=null;s.vz=0;s.gvz=0;G.hist=G.hist||[];G.hist.push(snap());let x=G.tee.x,y=G.tee.y;for(let k=0;k<60;k++){const a=k*2.4,r=k*9,xx=G.tee.x+Math.cos(a)*r,yy=G.tee.y+Math.sin(a)*r;if(under(xx,yy,G.tee.z+1)&&G.bodies.every(o=>o===s||!o.alive||hyp(o.x-xx,o.y-yy)>o.r+s.r+4)){x=xx;y=yy;break}}
   s.x=x;s.y=y;s.z=zAt(x,y);s.vx=s.vy=0;s.air=false;s.land=.35;s.tr=[];s.wt=[];s.alive=true;G.moves++;banner('Striker reset  +1 move','#ffd34a');tone(420,.15,'triangle',.08,1.4);hud()}
-function shoot(dx,dy,sp){const s=G.striker;G.shotT=G.T;G.hist=G.hist||[];G.hist.push(snap());if(G._zen){G.pw.zen--;G._zen=0}if(G.hist.length>30)G.hist.shift();G.shotId=(G.shotId||0)+1;G.shotLive=1;G.shotSunk=0;G.foul=0;for(const b of G.bodies){b.sx=b.x;b.sy=b.y;b.sz=b.air?zAt(b.x,b.y):b.z}s.vx=dx*sp;s.vy=dy*sp;G.moves++;if(!SIM&&G.pw&&!G.free){if(G.pw.guide>0)G.pw.guide--;G.magShot=0;if(G.pw.magnet>0){G.magShot=G.shotId}if(G.pw.twin>0){G.pw.twin--;spawnTwin(dx,dy,sp)}pwHud();setTimeout(refillFree,0)}tone(240+sp/MAXV*200,.12,'triangle',.12,.5);buzz(8);hud()}
+function shoot(dx,dy,sp){const s=G.striker;G.shotT=G.T;G.hist=G.hist||[];G.hist.push(snap());if(G._zen){G.pw.zen--;G._zen=0;achieve('master_shot')}if(G.hist.length>30)G.hist.shift();G.shotId=(G.shotId||0)+1;G.shotLive=1;G.shotSunk=0;G.foul=0;for(const b of G.bodies){b.sx=b.x;b.sy=b.y;b.sz=b.air?zAt(b.x,b.y):b.z}s.vx=dx*sp;s.vy=dy*sp;G.moves++;if(!SIM&&G.pw&&!G.free){if(G.pw.guide>0)G.pw.guide--;G.magShot=0;if(G.pw.magnet>0){G.magShot=G.shotId}if(G.pw.twin>0){G.pw.twin--;spawnTwin(dx,dy,sp)}pwHud();setTimeout(refillFree,0)}tone(240+sp/MAXV*200,.12,'triangle',.12,.5);buzz(8);hud()}
 function stopStriker(){const s=G.striker;s.vx=s.vy=0;if(!s.air)s.vz=0;s.stopFx=.35;spark(s.x,s.y,s.z,'#ff5a6e',12);tone(160,.12,'square',.08,.5);buzz(15);G.moves++;hud()}
 /* ---- free play: Plasmora's carrom table, flat and top-down, same size, layout and glide ---- */
 function pastel(h,wh){h=((h%1)+1)%1;let r=.5+.5*Math.cos(6.2832*h),g=.5+.5*Math.cos(6.2832*(h-.333)),b=.5+.5*Math.cos(6.2832*(h-.667));r+=(1-r)*wh;g+=(1-g)*wh;b+=(1-b)*wh;return[r*255|0,g*255|0,b*255|0]}
@@ -649,7 +661,7 @@ function crRack(){const F=G.cr,B=F.b,cx=(B.l+B.r)/2,cy=(B.t+B.b)/2-(B.b-B.t)*.12
   for(let i=0;i<6;i++){const a=i*1.0472;F.discs.push(crDisc(cx+Math.cos(a)*c*2.05,cy+Math.sin(a)*c*2.05,c,i%2))}
   for(let i=0;i<6;i++){const a=i*1.0472+.5236;F.discs.push(crDisc(cx+Math.cos(a)*c*3.6,cy+Math.sin(a)*c*3.6,c,(i+1)%2))}
   G.total=F.discs.length;F.striker=crDisc(cx,B.b-(B.b-B.t)*.16,F.sr,3);F.discs.push(F.striker);G.bodies=F.discs;G.striker=F.striker}
-function freeStart(mode){show('game');fx=[];banners=[];drag=null;
+function freeStart(mode){achieve(mode==='duo'?'duo':'free_play');show('game');fx=[];banners=[];drag=null;
   G={F:1,free:mode,i:-1,turn:0,score:[0,0],moves:0,sunk:0,over:false,paused:false,hist:[],T:0,L:{max:1e9,pucks:[0,0],name:'Free Play'},cr:{discs:[],hits:[],fx:[]},bodies:[],shotLive:0};
   crLayout();crRack();$('#hBtns').classList.add('hidden');$('#bBoost').classList.add('hidden');pwHud();hud();if(mode==='duo')banner('Player 1','#ff5a6e')}
 function crBase(p){const B=G.cr.b,H=B.b-B.t;return p?B.t+H*.16:B.b-H*.16}
@@ -749,7 +761,7 @@ function freeDone(){G.over=true;[523,659,784,1046].forEach((f,k)=>setTimeout(()=
   setTimeout(()=>{if(G!==g0)return;if(G.free==='duo'){const[a,b]=G.score;modal(`<div class="res"><h2>${a===b?'Draw':`Player ${a>b?1:2} wins`}</h2><div><span style="color:#ff5a6e">P1 ${a}</span> · <span style="color:#3ff0ff">P2 ${b}</span></div></div>`,[{label:'Again',fn:()=>freeStart('duo')},{label:'Home',cls:'ghost',fn:()=>show('home')}],'res')}
    else modal(`<div class="res"><h2>Board cleared</h2><div>${G.moves} shots</div></div>`,[{label:'Again',fn:()=>freeStart('solo')},{label:'Home',cls:'ghost',fn:()=>show('home')}],'res')},700)}
 function stars(){const L=G.L;return G.moves<=L.par?3:G.moves<=L.par+2?2:1}
-function win(){if(G.over||SIM)return;G.over=true;G.won=true;settleBoosters();const st=stars(),i=G.i,pb=save.best[i],nb=!pb||G.moves<pb;if(nb)save.best[i]=G.moves;const gained=Math.max(0,st-(save.stars[i]||0));save.stars[i]=Math.max(save.stars[i]||0,st);save.machine=(save.machine||0)+gained;persist();[523,659,784,1046].forEach((f,k)=>setTimeout(()=>tone(f,.25,'triangle',.14),k*110));
+function win(){if(G.over||SIM)return;G.over=true;G.won=true;settleBoosters();const st=stars(),i=G.i,pb=save.best[i],nb=!pb||G.moves<pb;if(nb)save.best[i]=G.moves;const gained=Math.max(0,st-(save.stars[i]||0));save.stars[i]=Math.max(save.stars[i]||0,st);save.machine=(save.machine||0)+gained;persist();if(G.moves===1)achieve('hole_in_one');if(G.moves<G.L.par)achieve('under_par');achCheck();[523,659,784,1046].forEach((f,k)=>setTimeout(()=>tone(f,.25,'triangle',.14),k*110));
   const gift=null;const score=1000+300*Math.max(0,MX()-G.moves)+500*st,bs=save.score||(save.score={}),newBest=!bs[i]||score>bs[i];if(newBest)bs[i]=score;persist();
   const g0=G,next=()=>{closeModal();i<LEVELS.length-1?preLevel(i+1):showLevels()};setTimeout(()=>{if(G!==g0)return;
     modal(`<div class="rk">HOLE ${i+1} COMPLETE</div><div class="rn">${G.L.name}</div><div class="big3 win">${[1,2,3].map(k=>`<span class="${k<=st?'on':''}">★</span>`).join('')}</div>
@@ -1014,7 +1026,7 @@ function starMachine(back){starMachine._back=back;
     save.machine-=PRICE[k];if(k==='undo'){undosLeft();save.undoX=(save.undoX||0)+1}else save.boost[k]=(save.boost[k]||0)+1;persist();
     // a new buy cuts the current one short: finish its stars instantly and start straight away
     if(queue.length){const left=queue.length;queue=[];shown-=left;const pool=stars.filter(s=>!s.suck).sort((a,b)=>Math.hypot(a.x-out.x,a.y-out.y)-Math.hypot(b.x-out.x,b.y-out.y)).slice(0,left);stars=stars.filter(s=>!pool.includes(s))}
-    stars=stars.filter(s=>!s.suck);lever=Math.min(lever,.25);prize=k;state='pull';const n=PRICE[k];for(let i=0;i<n;i++)queue.push(.05+i*Math.min(.09,1.1/n));
+    stars=stars.filter(s=>!s.suck);lever=Math.min(lever,.25);prize=k;state='pull';achieve('star_machine');const n=PRICE[k];for(let i=0;i<n;i++)queue.push(.05+i*Math.min(.09,1.1/n));
     tone(220,.2,'sawtooth',.06,.5);L.innerHTML=chips()}}
 
 
@@ -1040,7 +1052,7 @@ function preLevel(i){i=Math.min(i,mapTarget());settleBoosters();const L=LEVELS[i
     [{label:'Map',cls:'ghost',fn:showLevels},{label:'Play',fn:()=>{const use=[...sel],paid=use.filter(k=>!freeK.includes(k)&&!keepK.includes(k));paid.forEach(k=>save.boost[k]--);persist();start(i);applyBoosters(use,freeK.filter(k=>sel.has(k)));G.paid={};paid.forEach(k=>G.paid[k]=1)}}],'res');
   liftSmb();$('#smb').onclick=e=>{e.stopPropagation();starMachine(()=>preLevel(i))};
   const g=$('#bgrid');g.onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;e.stopPropagation();const k=b.dataset.b;if(i+1<UNLOCK[k])return tone(160,.1,'square',.05);if(sel.has(k))sel.delete(k);else if((save.boost[k]||0)>0||freeK.includes(k)||keepK.includes(k))sel.add(k);else return starMachine(()=>preLevel(i));tone(sel.has(k)?880:520,.08,'triangle',.08);g.innerHTML=tiles()}}
-function applyBoosters(use,free){free=free||[];G.freeK=free.filter(k=>k!=='moves');if(!use.length)return;for(const k of use){if(k==='moves')G.xm=(G.xm||0)+3;else G.pw[k]=(G.pw[k]||0)+POW[k].n}
+function applyBoosters(use,free){free=free||[];G.freeK=free.filter(k=>k!=='moves');if(!use.length)return;achieve('first_booster');for(const k of use){if(k==='moves')G.xm=(G.xm||0)+3;else G.pw[k]=(G.pw[k]||0)+POW[k].n}
   use.forEach((k,j)=>setTimeout(()=>banner(POW[k].name+(free.includes(k)?' — free!':''),POW[k].col),300+j*350));hud();pwHud()}
 // unlimited boosters on their intro hole: topped back up after every use
 function refillFree(){if(!G||!G.freeK||!G.freeK.length)return;for(const k of G.freeK)G.pw[k]=Math.max(G.pw[k]||0,POW[k].n||1);pwHud()}
@@ -1558,9 +1570,11 @@ $('#sSave').onclick=async()=>{if(!G||G.free)return;const i=G.i,st=G.striker,v={h
 $('#bSet').onclick=()=>{ac();openSettings()};$('#bShop').onclick=()=>{ac();starShop(()=>closeModal())};
 function openSettings(){let armed=false;const row=(k,label,sub)=>`<button class="srow" data-k="${k}"><span><b>${label}</b><small>${sub}</small></span><i class="sw ${save[k]!==false?'on':''}"><em></em></i></button>`;
   modal(`<div class="rk">SETTINGS</div><div class="slist">${row('sound','Sound','Game sounds and music')}${row('vib','Vibration','Buzz on hits and shots')}${row('eco','Battery saver','Runs at 60 fps instead of 120')}
+    ${GP()?`<button class="srow" id="sAch"><span><b>Achievements</b><small>${GS.on?'Google Play Games':'Sign in with Google Play Games'}</small></span><i class="rz">›</i></button>`:''}
     <button class="srow" id="sPriv"><span><b>Privacy policy</b><small>How Lazotron handles your data</small></span><i class="rz">›</i></button>
     <button class="srow danger" id="sReset"><span><b>Reset progress</b><small>Clears stars, scores and boosters</small></span><i class="rz"><svg viewBox="0 0 24 24" width="34" height="34"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z" fill="currentColor"/></svg></i></button></div><div class="ver">Lazotron ${APPV}</div>`,[{label:'Done'}],'res');
   const m=$('#modal');m.querySelectorAll('.srow[data-k]').forEach(el=>el.onclick=e=>{e.stopPropagation();const k=el.dataset.k;save[k]=save[k]===false;if(k==='eco')save.eco=!!save.eco;persist();el.querySelector('.sw').classList.toggle('on',save[k]!==false);if(k==='sound'&&save.sound)tone(660,.08,'triangle',.08);if(k==='vib'&&save.vib!==false)buzz(30)});
+  {const a=$('#sAch');if(a)a.onclick=e=>{e.stopPropagation();try{AndroidApp.achievements()}catch(_){}}}
   $('#sPriv').onclick=e=>{e.stopPropagation();const u='https://morakli.com/lazotron/privacy';try{if(window.AndroidApp&&AndroidApp.openUrl){AndroidApp.openUrl(u);return}}catch(_){}window.open(u,'_blank')};const r=$('#sReset');r.onclick=e=>{e.stopPropagation();if(!armed){armed=true;r.classList.add('arm');r.querySelector('b').textContent='Tap again to reset';return}
     save.best={};save.stars={};save.score=0;save.boost={guide:3,split:3,magnet:3,zen:3,moves:3};persist();if(MAP.built)MAP.tiles=new Map();r.classList.remove('arm');r.querySelector('b').textContent='Progress reset';r.querySelector('small').textContent='Back to hole 1';tone(330,.2,'sine',.1,.5);buzz(40)}}
 addEventListener('resize',resize);addEventListener('orientationchange',()=>setTimeout(resize,250));if(window.visualViewport)visualViewport.addEventListener('resize',resize);if(window.screen&&screen.orientation)screen.orientation.addEventListener('change',()=>setTimeout(resize,250));
