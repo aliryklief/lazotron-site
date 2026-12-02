@@ -1153,7 +1153,7 @@ function resize(){DPR=Math.min(DPRCAP,devicePixelRatio||1);const vv=window.visua
 function toWorld(sx,sy){const dx=(sx-view.cx)/view.s,dy=(sy-view.cy)/view.s,c=Math.cos(view.rot),s=Math.sin(view.rot);return{x:c*dx+s*dy+view.bx,y:-s*dx+c*dy+view.by}}
 let drag=null;
 const ptrs=new Map();let gest=null;
-/* ---- zoom: tap the magnifier, then pinch with two fingers to zoom and slide to look around; one finger still shoots; tap it again to go back ---- */
+/* ---- zoom: pinch with two fingers any time to zoom and slide to look around; one finger still shoots; shooting or tapping the magnifier zooms back out ---- */
 const ZP=new Map();let zg=null;
 function zoomSet(on){if(!G||G.F)return;G.zoom=G.zmode=!!on;ZP.clear();zg=null;drag=null;$('#bZoom').classList.toggle('on',!!on);tone(on?880:520,.08,'triangle',.07);buzz(8)}
 $('#bZoom').onclick=e=>{e.stopPropagation();ac();zoomSet(!(G&&G.zmode))};
@@ -1163,12 +1163,13 @@ function zMove(){if(!zg||zg.done)return;const P=[...ZP.values()];if(zg.two&&P.le
   else if(!zg.two&&P.length===1){view.bx=zg.bx-(P[0].x-zg.x)/view.s;view.by=zg.by-(P[0].y-zg.y)/view.s}
   if(G&&G.pb){const m=200;view.bx=clamp(view.bx,G.pb.x0-m,G.pb.x1+m);view.by=clamp(view.by,G.pb.y0-m,G.pb.y1+m)}}
 // zoomed in: one finger still aims and shoots as normal; two fingers pinch to zoom and slide to look around. The view stays put until the magnifier is tapped again.
-cv.addEventListener('pointerdown',e=>{if(!(G&&G.zmode&&scene==='game'))return;ZP.set(e.pointerId,{x:e.clientX,y:e.clientY});if(ZP.size<2){zg=null;return}
-  e.stopImmediatePropagation();drag=null;ptrs.clear();try{cv.setPointerCapture(e.pointerId)}catch(_){}zStart()},true);
-cv.addEventListener('pointermove',e=>{if(!(G&&G.zmode&&ZP.has(e.pointerId)))return;ZP.set(e.pointerId,{x:e.clientX,y:e.clientY});if(zg&&zg.two){e.stopImmediatePropagation();zMove()}},true);
-const zUp=e=>{if(!(G&&G.zmode))return;const was=zg&&zg.two;ZP.delete(e.pointerId);if(was){e.stopImmediatePropagation();zg=ZP.size>=2?(zStart(),zg):{two:1,done:1};drag=null}if(!ZP.size)zg=null};
+const zOk=()=>G&&!G.F&&!G.setup&&!G.master&&scene==='game';
+cv.addEventListener('pointerdown',e=>{if(!zOk())return;ZP.set(e.pointerId,{x:e.clientX,y:e.clientY});if(ZP.size<2){zg=null;return}
+  e.stopImmediatePropagation();drag=null;ptrs.clear();if(!G.zmode){G.zoom=G.zmode=true;$('#bZoom').classList.add('on')}try{cv.setPointerCapture(e.pointerId)}catch(_){}zStart()},true);
+cv.addEventListener('pointermove',e=>{if(!(zOk()&&ZP.has(e.pointerId)))return;ZP.set(e.pointerId,{x:e.clientX,y:e.clientY});if(zg&&zg.two){e.stopImmediatePropagation();zMove()}},true);
+const zUp=e=>{if(!zOk())return;const was=zg&&zg.two;ZP.delete(e.pointerId);if(was){e.stopImmediatePropagation();zg=ZP.size>=2?(zStart(),zg):{two:1,done:1};drag=null}if(!ZP.size)zg=null};
 cv.addEventListener('pointerup',zUp,true);cv.addEventListener('pointercancel',zUp,true);
-cv.addEventListener('wheel',e=>{if(!(G&&G.zmode))return;e.preventDefault();const[lo,hi]=zLimits(),wx=(e.clientX-view.cx)/view.s+view.bx,wy=(e.clientY-view.cy)/view.s+view.by;view.s=clamp(view.s*Math.exp(-e.deltaY*.0015),lo,hi);view.bx=wx-(e.clientX-view.cx)/view.s;view.by=wy-(e.clientY-view.cy)/view.s},{passive:false});
+cv.addEventListener('wheel',e=>{if(!zOk())return;if(!G.zmode){G.zoom=G.zmode=true;$('#bZoom').classList.add('on')}e.preventDefault();const[lo,hi]=zLimits(),wx=(e.clientX-view.cx)/view.s+view.bx,wy=(e.clientY-view.cy)/view.s+view.by;view.s=clamp(view.s*Math.exp(-e.deltaY*.0015),lo,hi);view.bx=wx-(e.clientX-view.cx)/view.s;view.by=wy-(e.clientY-view.cy)/view.s},{passive:false});
 // keep the button where the course isn't: top left unless the course is under it, then top right
 function zoomSide(){const b=$('#bZoom');if(!G||G.F||scene!=='game'){b.classList.add('off');return}b.classList.remove('off');if(G.zmode)return;const r=b.getBoundingClientRect(),w=r.width||54,top=r.top||90,I=insets();
   const cover=x0=>{let n=0;const pts=[];for(let i=0;i<=3;i++)for(let j=0;j<=3;j++)pts.push([x0+w*i/3,top+w*j/3]);for(const S of G.surfs){const q=S.poly.map(([x,y])=>{const[a,c]=proj(x,y,S.z);return[(a-view.bx)*view.s+view.cx,(c-view.by)*view.s+view.cy]});for(const[px,py]of pts){let inside=false;for(let i=0,j=q.length-1;i<q.length;j=i++){const[xi,yi]=q[i],[xj,yj]=q[j];if((yi>py)!==(yj>py)&&px<(xj-xi)*(py-yi)/(yj-yi)+xi)inside=!inside}if(inside)n++}}return n};
