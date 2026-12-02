@@ -1153,18 +1153,20 @@ function resize(){DPR=Math.min(DPRCAP,devicePixelRatio||1);const vv=window.visua
 function toWorld(sx,sy){const dx=(sx-view.cx)/view.s,dy=(sy-view.cy)/view.s,c=Math.cos(view.rot),s=Math.sin(view.rot);return{x:c*dx+s*dy+view.bx,y:-s*dx+c*dy+view.by}}
 let drag=null;
 const ptrs=new Map();let gest=null;
-/* ---- zoom: tap the magnifier, then pinch with two fingers to zoom and drag to look around; tap it again to go back ---- */
+/* ---- zoom: tap the magnifier, then pinch with two fingers to zoom and slide to look around; one finger still shoots; tap it again to go back ---- */
 const ZP=new Map();let zg=null;
 function zoomSet(on){if(!G||G.F)return;G.zoom=G.zmode=!!on;ZP.clear();zg=null;drag=null;$('#bZoom').classList.toggle('on',!!on);tone(on?880:520,.08,'triangle',.07);buzz(8)}
 $('#bZoom').onclick=e=>{e.stopPropagation();ac();zoomSet(!(G&&G.zmode))};
 const zLimits=()=>{const f=view.sFit||view.s;return[f*.7,Math.max(f*6,1.8)]};
 function zStart(){const P=[...ZP.values()];if(P.length>=2){const[a,b]=P,mx=(a.x+b.x)/2,my=(a.y+b.y)/2;zg={two:1,d0:hyp(a.x-b.x,a.y-b.y)||1,s0:view.s,wx:(mx-view.cx)/view.s+view.bx,wy:(my-view.cy)/view.s+view.by}}else if(P.length===1)zg={two:0,x:P[0].x,y:P[0].y,bx:view.bx,by:view.by};else zg=null}
-function zMove(){if(!zg)return;const P=[...ZP.values()];if(zg.two&&P.length>=2){const[a,b]=P,d=hyp(a.x-b.x,a.y-b.y),[lo,hi]=zLimits(),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;view.s=clamp(zg.s0*d/zg.d0,lo,hi);view.bx=zg.wx-(mx-view.cx)/view.s;view.by=zg.wy-(my-view.cy)/view.s}
+function zMove(){if(!zg||zg.done)return;const P=[...ZP.values()];if(zg.two&&P.length>=2){const[a,b]=P,d=hyp(a.x-b.x,a.y-b.y),[lo,hi]=zLimits(),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;view.s=clamp(zg.s0*d/zg.d0,lo,hi);view.bx=zg.wx-(mx-view.cx)/view.s;view.by=zg.wy-(my-view.cy)/view.s}
   else if(!zg.two&&P.length===1){view.bx=zg.bx-(P[0].x-zg.x)/view.s;view.by=zg.by-(P[0].y-zg.y)/view.s}
   if(G&&G.pb){const m=200;view.bx=clamp(view.bx,G.pb.x0-m,G.pb.x1+m);view.by=clamp(view.by,G.pb.y0-m,G.pb.y1+m)}}
-cv.addEventListener('pointerdown',e=>{if(!(G&&G.zmode&&scene==='game'))return;e.stopImmediatePropagation();try{cv.setPointerCapture(e.pointerId)}catch(_){}ZP.set(e.pointerId,{x:e.clientX,y:e.clientY});zStart()},true);
-cv.addEventListener('pointermove',e=>{if(!(G&&G.zmode&&ZP.has(e.pointerId)))return;e.stopImmediatePropagation();ZP.set(e.pointerId,{x:e.clientX,y:e.clientY});zMove()},true);
-const zUp=e=>{if(!(G&&G.zmode))return;e.stopImmediatePropagation();ZP.delete(e.pointerId);zStart()};
+// zoomed in: one finger still aims and shoots as normal; two fingers pinch to zoom and slide to look around. The view stays put until the magnifier is tapped again.
+cv.addEventListener('pointerdown',e=>{if(!(G&&G.zmode&&scene==='game'))return;ZP.set(e.pointerId,{x:e.clientX,y:e.clientY});if(ZP.size<2){zg=null;return}
+  e.stopImmediatePropagation();drag=null;ptrs.clear();try{cv.setPointerCapture(e.pointerId)}catch(_){}zStart()},true);
+cv.addEventListener('pointermove',e=>{if(!(G&&G.zmode&&ZP.has(e.pointerId)))return;ZP.set(e.pointerId,{x:e.clientX,y:e.clientY});if(zg&&zg.two){e.stopImmediatePropagation();zMove()}},true);
+const zUp=e=>{if(!(G&&G.zmode))return;const was=zg&&zg.two;ZP.delete(e.pointerId);if(was){e.stopImmediatePropagation();zg=ZP.size>=2?(zStart(),zg):{two:1,done:1};drag=null}if(!ZP.size)zg=null};
 cv.addEventListener('pointerup',zUp,true);cv.addEventListener('pointercancel',zUp,true);
 cv.addEventListener('wheel',e=>{if(!(G&&G.zmode))return;e.preventDefault();const[lo,hi]=zLimits(),wx=(e.clientX-view.cx)/view.s+view.bx,wy=(e.clientY-view.cy)/view.s+view.by;view.s=clamp(view.s*Math.exp(-e.deltaY*.0015),lo,hi);view.bx=wx-(e.clientX-view.cx)/view.s;view.by=wy-(e.clientY-view.cy)/view.s},{passive:false});
 // keep the button where the course isn't: top left unless the course is under it, then top right
