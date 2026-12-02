@@ -672,7 +672,8 @@ function stopStriker(){const s=G.striker;s.vx=s.vy=0;if(!s.air)s.vz=0;s.stopFx=.
 function pastel(h,wh){h=((h%1)+1)%1;let r=.5+.5*Math.cos(6.2832*h),g=.5+.5*Math.cos(6.2832*(h-.333)),b=.5+.5*Math.cos(6.2832*(h-.667));r+=(1-r)*wh;g+=(1-g)*wh;b+=(1-b)*wh;return[r*255|0,g*255|0,b*255|0]}
 const pc=(c,a)=>`rgba(${c[0]},${c[1]},${c[2]},${a})`;
 function crLayout(){const F=G.cr,I=insets(),m=14,rail=18,o=F.b?{l:F.b.l,t:F.b.t,w:F.b.r-F.b.l,h:F.b.b-F.b.t}:null;
-  const B={l:I.l+m+rail,t:I.t+78+rail,r:SW-I.r-m-rail,b:SH-I.b-34-rail};if(NET){const W0=B.r-B.l,H0=B.b-B.t;if(H0/W0>NET_ASPECT){const e=(H0-W0*NET_ASPECT)/2;B.t+=e;B.b-=e}else{const e=(W0-H0/NET_ASPECT)/2;B.l+=e;B.r-=e}}F.b=B;F.rail=rail;const W=B.r-B.l,H=B.b-B.t,S=Math.min(W,H);
+  // leave room for the pocket rings on every side, so the top pockets sit clear of the score buttons and none touch the screen edge
+  let pe=Math.max(12,Math.min(SW-I.l-I.r,SH)*.045)*1.9,B;for(let k=0;k<3;k++){const g=pe*1.25+6;B={l:I.l+g,t:I.t+84+g,r:SW-I.r-g,b:SH-I.b-g};pe=Math.max(12,Math.min(B.r-B.l,B.b-B.t)*.045)*1.9}if(NET){const W0=B.r-B.l,H0=B.b-B.t;if(H0/W0>NET_ASPECT){const e=(H0-W0*NET_ASPECT)/2;B.t+=e;B.b-=e}else{const e=(W0-H0/NET_ASPECT)/2;B.l+=e;B.r-=e}}F.b=B;F.rail=rail;const W=B.r-B.l,H=B.b-B.t,S=Math.min(W,H);
   F.cr=Math.max(12,S*.045);F.sr=F.cr*1.45;F.pr=F.cr*1.9;const my=(B.t+B.b)/2;F.pk=[[B.l,B.t],[B.r,B.t],[B.l,B.b],[B.r,B.b],[B.l,my],[B.r,my]];
   if(o)for(const d of F.discs){const ux=(d.x-o.l)/o.w,uy=(d.y-o.t)/o.h;d.r=d.type==='striker'?F.sr:F.cr;d.x=clamp(B.l+ux*W,B.l+d.r,B.r-d.r);d.y=clamp(B.t+uy*H,B.t+d.r,B.b-d.r);d.wt=[]}}
 function crDisc(x,y,r,kind){return{x,y,vx:0,vy:0,r,m:r*r,kind,type:kind===3?'striker':'puck',alive:true,sink:null,spin:0,wt:[],pop:0}}
