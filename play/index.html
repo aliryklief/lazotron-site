@@ -304,7 +304,7 @@ function resolveLevel(L){const M={},o=Object.assign({},L);o.surf=(L.surf||[]).sl
   const tok=a=>{const out=[];for(let i=0;i<a.length;i++){const v=a[i];if(typeof v==='string'&&M[v]&&typeof a[i+1]==='number'&&typeof a[i+2]==='number'){const m=M[v],[dx,dy]=DIRS[m.dir],[rx,ry]=DIRS[RIGHT[m.dir]];out.push(m.x+dx*a[i+1]+rx*a[i+2],m.y+dy*a[i+1]+ry*a[i+2]);i+=2}else out.push(v)}return out};
   const rectF=a=>{const t=tok(a);return typeof a[0]==='string'&&M[a[0]]?[t[0]-t[2]/2,t[1]-t[3]/2,...t.slice(2)]:t};
   o.paths=M.__paths||[];if(L.tee)o.tee=tok(L.tee);
-  for(const f of['pucks','holes','bumpers','switches','wells','spinners','movers','portals','walls','gates','glass','pink','pinkMov','pads','tunnels'])if(L[f])o[f]=L[f].map(tok);
+  for(const f of['pucks','holes','bumpers','switches','wells','spinners','movers','portals','walls','gates','glass','pink','pinkMov','pads','tunnels','loops'])if(L[f])o[f]=L[f].map(tok);if(L.tee2)o.tee2=tok(L.tee2);
   for(const f of['cages','pits','crumbles','boosts','boards'])if(L[f])o[f]=L[f].map(a=>{if(a[5]==='fwd'&&M[a[0]]){const d=DIRS[M[a[0]].dir],hz=d[0]!==0,b=[a[0],a[1],a[2],hz?a[4]:a[3],hz?a[3]:a[4],d[0],d[1]];return rectF(b)}return rectF(a)});
   return o}
 
@@ -438,7 +438,93 @@ function genLevel(n){const w0=Math.floor((n-1)/10),d=((n-1)%10)/9,g=Math.min(1,(
     L.world=(n-1)%10===0?WORLDS[w0][0]:undefined;L.wnew=(n-1)%10===0?WORLDS[w0][1]:undefined;L.wi=w0;
     return L}
   return{name:NAMES[n-1],par:1,max:8,tracks:[C(0,0,'n',300,0,[['@','t'],['s',1400]])],tee:['t',110,0],pucks:[['t',400,0]],holes:[['t',1200,0]],wi:w0,world:(n-1)%10===0?WORLDS[w0][0]:undefined,wnew:(n-1)%10===0?WORLDS[w0][1]:undefined}}
-const NHOLES=500,LEVELS=[];for(let n=1;n<=NHOLES;n++)LEVELS.push(genLevel(n));
+// ================= holes 501-1000: new kinds of hole, mixed in through the whole campaign =================
+// board: a carrom board with 2-6 holes and obstacles; ramp: ramps, jumps and drops; loop: loop-de-loops;
+// stack: sink it, it drops to a platform below, sink it again (2-3 stages); ptun: a tunnel only the puck fits through, with a
+// second striker waiting on the other side; spiral: courses that wind inwards. Built from a seed so they never change.
+const NAMES2={board:['Carrom','Pocket','Baseline','Corner','Rebound','Queen’s','Cut Shot','Double','Bank','Kiss'],
+  ramp:['Ramp','Skyline','Launch','Hill','Ridge','Slope','Lift','Summit','Dip','Rollercoaster'],
+  loop:['Loop','Ring','Hoop','Orbit','Halo','Swirl','Twister','Wheel','Spin Cycle','Corkscrew'],
+  stack:['Drop','Basement','Cascade','Waterfall','Underfloor','Trapdoor','Deep End','Freefall','Two Floors','Elevator'],
+  ptun:['Tunnel','Burrow','Keyhole','Mouse Hole','Crawlspace','Pipe','Squeeze','Passage','Secret Door','Wormhole'],
+  spiral:['Spiral','Whirlpool','Snail','Coil','Vortex','Galaxy','Nautilus','Maelstrom','Cyclone','Drain']};
+const SUF2=['Alpha','Bravo','Run','Rush','Test','Trial','Way','Shot','Line','Zone','Rally','Mix','Edge','Ace','Prime','Glow','Flash','Pulse','Blaze','Storm'];
+function noOverlap(o){const boxes=o.surf.map(d=>{if(d.rect)return[d.rect[0],d.rect[1],d.rect[0]+d.rect[2],d.rect[1]+d.rect[3]];let a=[1e9,1e9,-1e9,-1e9];for(const[x,y]of d.poly){a[0]=Math.min(a[0],x);a[1]=Math.min(a[1],y);a[2]=Math.max(a[2],x);a[3]=Math.max(a[3],y)}return a});
+  for(let i=0;i<boxes.length;i++)for(let j=i+2;j<boxes.length;j++){const A=boxes[i],B=boxes[j],m=30;if(A[0]<B[2]-m&&B[0]<A[2]-m&&A[1]<B[3]-m&&B[1]<A[3]-m)return false}return true}
+function genExtra(kind,pos,seq){const d=Math.min(1,pos/1000);
+  for(let attempt=0;attempt<80;attempt++){const R=mulberry(pos*15013+attempt*7727+kind.length*911),rr=(a,b)=>a+(b-a)*R(),pick=a=>a[Math.floor(R()*a.length)],sd=()=>R()<.5?-1:1;
+    const W=Math.round(300-50*d),L={name:pick(NAMES2[kind])+' '+SUF2[seq%SUF2.length],kind};let feat=0;
+    const obs={bumpers:[],walls:[],spinners:[],movers:[],pads:[],wells:[]};
+    const addObs=(m,len,ww,n)=>{for(let c=0;c<n;c++){const at=rr(.3,.75)*len,k=pick(d<.2?['post','post','wall']:['post','wall','spin','mover','pad','well']);feat+=.3;
+      if(k==='post')obs.bumpers.push([m,at,sd()*rr(.1,.3)*ww,rr(32,42)]);
+      else if(k==='wall'){const s=sd();obs.walls.push([m,at,s*ww/2,m,at,s*(ww/2-ww*rr(.3,.5))])}
+      else if(k==='spin')obs.spinners.push([m,at,0,ww*rr(.2,.28),rr(1.3,2.2)*sd()]);
+      else if(k==='mover')obs.movers.push([m,at,-ww*.34,m,at,ww*.34,28,rr(1,1.8),R()*6]);
+      else if(k==='pad'){const s=sd();obs.pads.push([m,at-90,s*ww*.45,m,at+90,s*ww*.45])}
+      else obs.wells.push([m,at,sd()*ww*.28,80,1100+d*600])}};
+    let tracks,tee=['t',110,0],pucks,holes,extra={};
+    if(kind==='board'){// one big carrom board
+      const tl=Math.round(rr(1050,1350)),wd=Math.round(W*2.3);tracks=[C(0,0,'n',W,0,[['@','t'],['W',tl,wd]])];
+      const spots=[[tl-95,-(wd/2-95)],[tl-95,wd/2-95],[tl*.6,-(wd/2-85)],[tl*.6,wd/2-85],[tl-110,0],[tl*.62,0],[tl*.4,-(wd/2-85)],[tl*.4,wd/2-85]];
+      const nh=2+Math.floor(R()*(3+d*2.2));holes=[];const pool=spots.slice();for(let k=0;k<nh&&pool.length;k++){const s=pool.splice(Math.floor(R()*pool.length),1)[0];holes.push(['t',Math.round(s[0]),Math.round(s[1])])}
+      const np=1+Math.floor(R()*(1.6+d*1.6));pucks=[];for(let k=0;k<np;k++)pucks.push(['t',Math.round(rr(360,tl*.5)),Math.round(rr(-.3,.3)*wd)]);
+      const no=1+Math.floor(R()*(1+d*4));for(let k=0;k<no;k++){const c=pick(['post','post','wall','spin','mover','well','pad']),at=rr(.45,.85)*tl,s=sd();feat+=.35;
+        if(c==='post')obs.bumpers.push(['t',at,s*rr(0,.35)*wd,rr(34,44)]);
+        else if(c==='wall')obs.walls.push(['t',at,s*rr(.05,.3)*wd,'t',at+rr(-120,120),s*rr(.15,.4)*wd]);
+        else if(c==='spin')obs.spinners.push(['t',at,s*rr(0,.2)*wd,wd*rr(.12,.18),rr(1.2,2)*sd()]);
+        else if(c==='mover')obs.movers.push(['t',at,-wd*.32,'t',at,wd*.32,28,rr(.8,1.6),R()*6]);
+        else if(c==='well')obs.wells.push(['t',at,s*rr(.1,.3)*wd,80,1000+d*600]);
+        else obs.pads.push(['t',at-90,s*wd*.47,'t',at+90,s*wd*.47])}
+      extra.boards=[['t',tl/2,0,wd-70,tl-70]];feat+=np*.9+nh*-.15;}
+    else if(kind==='spiral'){// winds inwards: each lap a little shorter
+      const gap=W+rr(150,230),A=Math.round(rr(1300,1700)),turns=4+Math.floor(R()*(2+d*3)),dirn=R()<.5?'R':'L',st=[['@','t'],['s',A]];let len=A;
+      for(let k=0;k<turns;k++){st.push([dirn]);if(k%2===1)len-=gap;if(len<380)break;st.push(['@','o'+k],['s',Math.round(len)])}
+      st.push(['@','h'],['s',420]);tracks=[C(0,0,'n',W,0,st)];pucks=[['t',340,rr(-.15,.15)*W]];holes=[['h',250,0]];feat+=turns*.5;
+      for(let k=1;k<turns;k+=2)if(R()<.25+d*.4)addObs('o'+k,300,W,1)}
+    else if(kind==='ramp'){// ramps up and down, jumps and drops
+      const st=[['@','t'],['s',Math.round(rr(420,520))]];const n=3+Math.floor(R()*(1+d*3));let z=0,turnsLeft=1+Math.floor(R()*2);
+      for(let k=0;k<n;k++){const t=pick(z>150?['down','down','jump','drop','flat']:['up','up','jump','down','drop','flat']);
+        if(t==='up'){const l=rr(320,460),dz=Math.round(l*rr(.14,.24));st.push(['s',220],['r',Math.round(l),dz]);z+=dz;feat+=.35}
+        else if(t==='down'){const l=rr(320,460),dz=-Math.round(l*rr(.14,.24));st.push(['s',220],['r',Math.round(l),dz]);z+=dz;feat+=.3}
+        else if(t==='jump'){st.push(['s',240],['k',150,70],['gap',Math.round(rr(170,240))],['drop',-70]);feat+=1}
+        else if(t==='drop'){const dz=Math.round(rr(120,280));st.push(['s',260],['drop',-dz]);z-=dz;feat+=.3}
+        else{st.push(['@','f'+k],['s',Math.round(rr(380,520))]);if(R()<.4+d*.4)addObs('f'+k,450,W,1)}
+        if(turnsLeft>0&&R()<.35){st.push(['s',200],[pick(['R','L'])]);turnsLeft--;feat+=.4}}
+      st.push(['s',260],['@','h'],['s',480]);tracks=[C(0,0,'n',W,0,st)];pucks=[['t',340,rr(-.15,.15)*W]];holes=[['h',280,0]]}
+    else if(kind==='loop'){// loop-de-loops on long straights: hit them hard enough to go all the way round
+      const st=[['@','t'],['s',Math.round(rr(900,1100))]],loops=[['t',Math.round(rr(560,700)),0,'t',Math.round(rr(560,700))+10,0,Math.round(W*.46)]];
+      loops[0][4]=loops[0][1]+10;const two=R()<.3+d*.5;
+      if(two){const tn=pick(['R','L']);st.push([tn],['@','l2'],['s',Math.round(rr(900,1100))]);loops.push(['l2',380,0,'l2',390,0,Math.round(W*.46)]);feat+=.6}
+      else if(R()<.5){st.push([pick(['R','L'])],['@','e'],['s',Math.round(rr(420,560))]);feat+=.4}
+      st.push(['@','h'],['s',460]);tracks=[C(0,0,'n',W,0,st)];pucks=[['t',330,0]];holes=[['h',300,0]];extra.loops=loops;feat+=1.2+loops.length*.4;
+      if(R()<d*.6)addObs('h',200,W,1)}
+    else if(kind==='stack'){// sink it, it falls to a platform below, sink it again (two or three stages)
+      const stages=R()<.35+d*.4?3:2,side=sd(),tr=[],tun=[];let x=0,z=0;
+      const course=(i,mk0,mkEnd)=>{const st=[['@',mk0],['s',Math.round(rr(500,700))]];const sh=pick(['plain','jog','wide','narrow','turn']);
+        if(sh==='jog')st.push(['J',260,Math.round(W*.8*sd())],['s',300]);else if(sh==='wide')st.push(['N',380,Math.round(W*1.7)],['s',260]);else if(sh==='narrow')st.push(['N',380,Math.round(W*.7)],['s',260]);
+        st.push(['@',mkEnd],['s',420]);feat+=.5;return st};
+      for(let i=0;i<stages;i++){const mk0=i?'u'+i:'t',mkEnd=i===stages-1?'h':'e'+i;tr.push(C(x,i?rr(-200,300):0,'n',W,z,course(i,mk0,mkEnd)));if(i<stages-1){tun.push(['e'+i,0,0,'u'+(i+1),0,0,'n']);x+=side*(W+rr(420,560));z-=Math.round(rr(220,300))}}
+      tracks=tr;pucks=[['t',330,0]];holes=[['h',300,0]];extra.tunnels=tun;feat+=stages*.6}
+    else if(kind==='ptun'){// a tunnel only the puck fits through; your second striker waits on the other side
+      const side=sd(),stA=[['@','t'],['s',Math.round(rr(700,900))]];if(R()<.4)stA.push(['J',260,Math.round(W*.7*sd())]);stA.push(['@','e'],['s',260]);
+      const z2=R()<.5?0:-Math.round(rr(160,260)),stB=[['@','u'],['s',Math.round(rr(650,850))]];if(R()<.4)stB.push([pick(['R','L'])],['s',Math.round(rr(360,480))]);stB.push(['@','h'],['s',440]);
+      tracks=[C(0,0,'n',W,0,stA),C(side*(W+rr(440,560)),rr(-250,250),'n',W,z2,stB)];pucks=[['t',340,0]];holes=[['h',280,0]];
+      extra.tunnels=[['e',120,0,'u',0,0,'n','p','n']];L.tee2=['u',90,0];feat+=1.4;if(R()<.3+d*.5)addObs('u',600,W,1)}
+    Object.assign(L,{tracks,tee,pucks,holes});for(const k in obs)if(obs[k].length)L[k]=obs[k];Object.assign(L,extra);
+    let o;try{o=resolveLevel(L)}catch(e){continue}
+    if(!noOverlap(o))continue;
+    const par=Math.max(2,Math.min(8,Math.round(1.6+feat*.6)));L.par=par;L.max=par*2+6;L.wi=Math.min(49,Math.floor((pos-1)/20));
+    return L}
+  return null}
+
+// the campaign: the original 1,000 holes keep their order; 500 new ones are mixed in among them (the first 10 stay as they are)
+const LEVELS=[];{const OLD=[];for(let n=1;n<=500;n++)OLD.push(genLevel(n));
+  const kinds=[];for(const[k,c]of[['board',100],['ramp',90],['loop',80],['stack',80],['ptun',70],['spiral',80]])for(let i=0;i<c;i++)kinds.push(k);
+  const r=mulberry(20261202);for(let i=kinds.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[kinds[i],kinds[j]]=[kinds[j],kinds[i]]}
+  const slots=OLD.slice(10).map(()=>'o').concat(kinds.map(()=>'n'));for(let i=slots.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[slots[i],slots[j]]=[slots[j],slots[i]]}
+  for(let i=0;i<10;i++)LEVELS.push(OLD[i]);let oi=10,ki=0;
+  for(const t of slots){if(t==='o'){LEVELS.push(OLD[oi++]);continue}const pos=LEVELS.length+1;let L=null;for(let k=0;k<6&&!L;k++)L=genExtra(kinds[(ki+k)%kinds.length],pos,ki);ki++;if(L)LEVELS.push(L)}}
+const NHOLES=LEVELS.length;
 
 /* ================= save ================= */
 let save={best:{},stars:{},sound:true,vib:true,eco:false,cam:null};const APPV='0.38';
@@ -528,7 +614,7 @@ function bigger(L){const k=LS*(L.size||1),P2=([x,y])=>[x*k,y*k],o=Object.assign(
   if(L.surf)o.surf=L.surf.map(d=>{const n=Object.assign({},d);if(d.rect)n.rect=d.rect.map(v=>v*k);if(d.poly)n.poly=d.poly.map(P2);if('z' in d)n.z=d.z*k;if('z0' in d){n.z0=d.z0*k;n.z1=d.z1*k}return n});
   if(L.course)o.course=L.course.map(p=>p.map(P2));
   o.paths=(L.paths||[]).map(p=>p.map(([x,y,z])=>[x*k,y*k,z*k]));
-  o.tee=P2(L.tee);o.pucks=L.pucks.map(p=>[p[0]*k,p[1]*k,p[2]]);o.holes=L.holes.map(h=>[h[0]*k,h[1]*k,h[2],h[3]]);
+  o.tee=P2(L.tee);if(L.tee2)o.tee2=P2(L.tee2);o.loops=L.loops&&L.loops.map(v=>[v[0]*k,v[1]*k,v[2]*k,v[3]*k,v[4]*k]);o.pucks=L.pucks.map(p=>[p[0]*k,p[1]*k,p[2]]);o.holes=L.holes.map(h=>[h[0]*k,h[1]*k,h[2],h[3]]);
   const pos=a=>a&&a.map(v=>v.map((q,j)=>j<2?q*k:q));
   o.bumpers=pos(L.bumpers);o.switches=pos(L.switches);
   o.wells=L.wells&&L.wells.map(w=>[w[0]*k,w[1]*k,w[2]*1.25,w[3]]);
@@ -567,24 +653,30 @@ function start(i,mode){settleBoosters();
     pink:(L.pink||[]).map(w=>at({x1:w[0],y1:w[1],x2:w[2],y2:w[3]},(w[0]+w[2])/2,(w[1]+w[3])/2)),
     pinkMov:(L.pinkMov||[]).map(m=>at({b:[m[0],m[1],m[2],m[3]],x1:m[0],y1:m[1],x2:m[2],y2:m[3],mx:m[4],my:m[5],amp:m[6],sp:m[7]},(m[0]+m[2])/2,(m[1]+m[3])/2)),
     pads:(L.pads||[]).map(w=>at({x1:w[0],y1:w[1],x2:w[2],y2:w[3],f:0},(w[0]+w[2])/2,(w[1]+w[3])/2)),
-    tunnels:(L.tunnels||[]).map(t=>{const d=DIRS[t[4]]||[0,1],o=at({x:t[0],y:t[1],r:HR,ex:t[2],ey:t[3],dx:d[0],dy:d[1]},t[0],t[1]);o.ez=zAt(t[2]+d[0]*30,t[3]+d[1]*30);o.eS=surfAt(t[2]+d[0]*30,t[3]+d[1]*30,o.ez);return o}),
+    loops:(L.loops||[]).map(l=>{const dx=l[2]-l[0],dy=l[3]-l[1],n=hyp(dx,dy)||1,o=at({x:l[0],y:l[1],dx:dx/n,dy:dy/n,hw:l[4],R:Math.max(110,Math.min(170,l[4]*.85))},l[0],l[1]);o.LG=1900*1900/(4*o.R);return o}),
+    tunnels:(L.tunnels||[]).map(t=>{const d=DIRS[t[4]]||[0,1],o=at({x:t[0],y:t[1],r:HR,ex:t[2],ey:t[3],dx:d[0],dy:d[1],p:t[5]==='p'},t[0],t[1]);if(o.p){const e=DIRS[t[6]]||d;o.idx=e[0];o.idy=e[1]}o.ez=zAt(t[2]+d[0]*30,t[3]+d[1]*30);o.eS=surfAt(t[2]+d[0]*30,t[3]+d[1]*30,o.ez);return o}),
     boards:(L.boards||[]).map(r=>at({x:r[0],y:r[1],w:r[2],h:r[3]},r[0]+r[2]/2,r[1]+r[3]/2)),
     bodies:L.pucks.map(p=>{const b=body(p[0],p[1],PR,'puck');const o=p[2]||{};b.num=o.num;b.when=o.when;b.locked=!!o.when;return b})});
   G.ordered=G.bodies.some(b=>b.num);
   G.striker=body(L.tee[0],L.tee[1],SR,'striker');G.bodies.push(G.striker);
   for(const b of G.bodies){b.z=b.sz=zAt(b.x,b.y)}
-  G.tee={x:L.tee[0],y:L.tee[1],z:G.striker.z};G.tee.S=surfAt(G.tee.x,G.tee.y,G.tee.z);
+  G.tee={x:L.tee[0],y:L.tee[1],z:G.striker.z};G.tee2=L.tee2?{x:L.tee2[0],y:L.tee2[1],z:zAt(L.tee2[0],L.tee2[1])}:null;G.t2=0;G.tee.S=surfAt(G.tee.x,G.tee.y,G.tee.z);
   G.zmin=Math.min(...G.surfs.map(S=>S.z));G.pw={guide:0,zen:0,twin:0,magnet:0,split:0};G.splitQ=[];G.grp=0;G.xm=0;G.orbs=[];
   G.aim=camAim();G.cv=Object.assign({},G.aim);const SV=!mode&&typeof i==='number'&&save.views&&save.views[i];if(SV){G.aim={yaw:SV.yaw,tilt:SV.tilt};G.cv=Object.assign({},G.aim);G.sv=SV}setCam(Object.assign({},CAM0,G.cv));G.introT=0;view.s=0;layout();G.introT=0;G.sv=null;view.snap=1;layout();hud();show('game');pwHud();$('#bZoom').classList.remove('on');zoomSide._t=-1}
 const MX=()=>G.L.max+(G.xm||0);let SIM=0;
 const pucksLeft=()=>{const g=new Set();let n=0;for(const b of G.bodies)if(b.type==='puck'&&b.alive){if(b.grp)g.add(b.grp);else n++}return n+g.size};
-const still=()=>G.bodies.every(b=>!b.alive||b.locked||(!b.sink&&b.land<=0&&!b.air&&!b.vx&&!b.vy));
+const still=()=>G.bodies.every(b=>!b.alive||b.locked||(!b.sink&&!b.loop&&b.land<=0&&!b.air&&!b.vx&&!b.vy));
 function cond(w){if(!w)return true;if(w.sw)return !!G.sw[w.sw];if(w.hole!==undefined)return G.holes[w.hole].n>=(w.n||1);if(w.sunk)return G.sunk>=w.sunk;return true}
 function gateSeg(g){const k=1-g.t;return[g.x1,g.y1,g.x1+(g.x2-g.x1)*k,g.y1+(g.y2-g.y1)*k]}
 const near=(b,o,d)=>Math.abs(b.z-o.z)<(d||30);
 function solids(){const o=[];for(const w of G.walls)o.push([w.x1,w.y1,w.x2,w.y2,w.r,null,w.z]);for(const g of G.gates)if(g.t<.98)o.push([...gateSeg(g),g.r,null,g.z]);for(const br of G.brk)if(br.hp>0)for(const sg of br.segs)o.push([...sg,9,br,br.z]);return o}
 
 // one body, one sub-step of movement over the terrain (also used by the aim preview)
+function loopStep(b,dt){const o=b.loop,l=o.l;for(let k=0;k<6;k++){const h=dt/6;o.s-=l.LG*Math.sin(o.th)*h;o.s*=Math.exp(-h*.12);o.th+=o.s/l.R*h;if(o.th>=6.2832||o.th<=0)break}
+  const px=-l.dy,py=l.dx;
+  if(o.th>=6.2832||o.th<=0){const fw=o.th>=6.2832,sp=Math.abs(o.s)*(fw?.96:.85),d=fw?1:-1;b.loop=null;b.x=l.x+l.dx*d*(b.r*.6+4)+px*o.lat;b.y=l.y+l.dy*d*(b.r*.6+4)+py*o.lat;b.z=l.z;b.vx=l.dx*d*sp;b.vy=l.dy*d*sp;b.px=b.x;b.py=b.y;b.air=false;b.vz=0;b.gvz=0;b.tr=[];
+    if(!SIM){if(fw){tone(880,.25,'triangle',.12,1.5);spark(b.x,b.y,b.z,'#ff7bd8',14)}else{tone(200,.3,'triangle',.08,.6);banner('Too slow for the loop','#ff7bd8')}}return}
+  const fwd=l.R*Math.sin(o.th);b.x=l.x+l.dx*fwd+px*o.lat;b.y=l.y+l.dy*fwd+py*o.lat;b.z=l.z+l.R*(1-Math.cos(o.th));b.vx=b.vy=0}
 function integrate(b,dt){
   if(b.air){b.surf=null;const zp=b.z;b.vz-=GAIR*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;
     const u=under(b.x,b.y,Math.max(zp,b.z)+1);if(u&&b.z<=u.h){const imp=-b.vz;b.z=u.h;b.air=false;b.vz=0;b.vx*=.92;b.vy*=.92;if(!b.probe&&imp>400){hitSnd(imp,'rail');spark(b.x,b.y,b.z,'#fff',6)}}
@@ -629,12 +721,16 @@ function step(dt){
   const B=G.bodies;
   for(const b of B){if(!b.alive||b.locked)continue;
     if(b.sink){b.sink.t+=dt;const k=Math.min(1,b.sink.t/.3);b.x+=(b.sink.x-b.x)*k*.5;b.y+=(b.sink.y-b.y)*k*.5;if(b.sink.t>=.3)endSink(b);continue}
+    if(b.loop){loopStep(b,dt);continue}
     if(b.land>0){b.land-=dt;continue}
     b.cd=Math.max(0,b.cd-dt);b.rej=Math.max(0,(b.rej||0)-dt);
-    if(integrate(b,dt)==='void')fall(b,'Fell off')}
-  for(let i=0;i<B.length;i++){const a=B[i];if(!a.alive||a.sink||a.land>0)continue;for(let j=i+1;j<B.length;j++){const c=B[j];if(c.alive&&!c.sink&&c.land<=0&&!(a.locked&&c.locked)&&Math.abs(a.z-c.z)<40)pair(a,c)}}
+    if(integrate(b,dt)==='void'){fall(b,'Fell off');continue}
+    if(!b.air)for(const l of G.loops){if(Math.abs(b.z-l.z)>30)continue;const rx=b.x-l.x,ry=b.y-l.y,al=rx*l.dx+ry*l.dy,lat=-rx*l.dy+ry*l.dx,pal=((b.px??b.x)-l.x)*l.dx+((b.py??b.y)-l.y)*l.dy,s=b.vx*l.dx+b.vy*l.dy;
+      if(Math.abs(lat)<l.hw&&pal<0&&al>=0&&s>150){b.loop={l,th:0,s,lat};if(!SIM){tone(330,.5,'sine',.1,2.2);spark(b.x,b.y,b.z,'#ff7bd8',10)}break}}}
+  if(G.t2&&G.tee2&&!SIM&&still()){G.t2=0;const s=G.striker,t=G.tee2;if(s.alive&&hyp(s.x-t.x,s.y-t.y)>s.r*2){Object.assign(s,{x:t.x,y:t.y,z:t.z,sx:t.x,sy:t.y,sz:t.z,vx:0,vy:0,air:false,land:.35,tr:[],wt:[]});spark(t.x,t.y,t.z,'#ff4a5e',18);banner('Second striker!','#ff5a6e');tone(660,.2,'triangle',.12,1.4)}}
+  for(let i=0;i<B.length;i++){const a=B[i];if(!a.alive||a.sink||a.land>0||a.loop)continue;for(let j=i+1;j<B.length;j++){const c=B[j];if(c.alive&&!c.sink&&!c.loop&&c.land<=0&&!(a.locked&&c.locked)&&Math.abs(a.z-c.z)<40)pair(a,c)}}
   const SO=solids();
-  for(const b of B){if(!b.alive||b.sink||b.land>0||b.locked)continue;
+  for(const b of B){if(!b.alive||b.sink||b.land>0||b.locked||b.loop)continue;
     terrainHit(b);staticHits(b,SO);
     if(pinkTouch(b)){fall(b,'Pink wall');continue}
     if(b.air)continue;
@@ -644,7 +740,7 @@ function step(dt){
       if(b.type==='puck'&&G.ordered&&b.num&&b.num!==G.next){if(!b.rej){const d=Math.sqrt(d2),a=d>1?Math.atan2(-dy,-dx):Math.random()*6.28;b.vx=Math.cos(a)*750;b.vy=Math.sin(a)*750;b.x=h.x+Math.cos(a)*h.r;b.y=h.y+Math.sin(a)*h.r;b.rej=.5;banner(`Sink #${G.next} first`,'#ff5a6e');tone(150,.2,'square',.08,.7)}continue}
       sinkInto(b,h);break}}
     if(b.sink)continue;
-    for(const t of G.tunnels)if(near(b,t,10)&&hyp(t.x-b.x,t.y-b.y)<t.r*.85){b.sink={t:0,x:t.x,y:t.y,kind:'tunnel',tu:t,sp:hyp(b.vx,b.vy)};spark(t.x,t.y,t.z,'#3ff0ff',12);tone(240,.35,'sine',.12,2.2);break}
+    for(const t of G.tunnels)if(t.p){const rx=b.x-t.x,ry=b.y-t.y,al=rx*t.idx+ry*t.idy,lat=-rx*t.idy+ry*t.idx;if(Math.abs(al)<b.r+8&&Math.abs(lat)<PR+30){if(b.type==='puck'&&Math.abs(lat)<PR+14&&b.vx*t.idx+b.vy*t.idy>0){b.sink={t:0,x:t.x+t.idx*20,y:t.y+t.idy*20,kind:'tunnel',tu:t,sp:hyp(b.vx,b.vy)};tone(240,.35,'sine',.12,2.2);break}else if(b.type!=='puck'){const v=b.vx*t.idx+b.vy*t.idy;if(v>0){b.vx-=t.idx*v*1.8;b.vy-=t.idy*v*1.8;b.x-=t.idx*(b.r+8-Math.abs(al)+1)*(al<0?1:-1)*0;hitSnd(Math.abs(v),'rail');spark(b.x,b.y,b.z,'#fff',5)}}}}else if(near(b,t,10)&&hyp(t.x-b.x,t.y-b.y)<t.r*.85){b.sink={t:0,x:t.x,y:t.y,kind:'tunnel',tu:t,sp:hyp(b.vx,b.vy)};spark(t.x,t.y,t.z,'#3ff0ff',12);tone(240,.35,'sine',.12,2.2);break}
     if(b.sink)continue;
     for(const w of G.wells)if(near(b,w,20)&&hyp(b.x-w.x,b.y-w.y)<w.core){fall(b,'Swallowed');break}
     if(b.sink)continue;
@@ -663,6 +759,7 @@ function sinkInto(b,h){if(!SIM&&b.type==='puck'&&b._bh===G.shotId&&G.pw&&G.pw.ma
   else if(!G.over){G.moves++;banner('Striker sunk  +1 move','#ff5a6e')}hud()}
 function fall(b,why){if(b.grp&&G.bodies.some(o=>o!==b&&o.grp===b.grp&&o.alive&&!o.sink)){b.sink={t:0,x:b.x,y:b.y,kind:'gone'};spark(b.x,b.y,b.z,'#ff9be0',10);return}if(b.twin){b.sink={t:0,x:b.x,y:b.y,kind:'gone'};return}b.sink={t:0,x:b.x,y:b.y,kind:'pit'};spark(b.x,b.y,b.z,null,14);tone(180,.4,'sine',.12,.4);if(!G.over){G.moves++;banner((why||'Fell through')+'  +1 move','#ff5a6e')}hud()}
 function endSink(b){const k=b.sink.kind;if(b.twin||(k==='gone'&&!b.grp)||(k==='gone'&&b.grp)){b.sink=null;b.alive=false;return}
+  if(k==='tunnel'&&b.sink.tu.p&&b.type==='puck')G.t2=1;
   if(k==='tunnel'){const t=b.sink.tu,sp=Math.max(900,b.sink.sp*.9);b.sink=null;b.x=t.ex+t.dx*(b.r+18);b.y=t.ey+t.dy*(b.r+18);b.z=t.ez;b.air=false;b.vz=0;b.gvz=0;b.vx=t.dx*sp;b.vy=t.dy*sp;b.cd=.5;b.tr=[];b.wt=[];spark(b.x,b.y,b.z,'#3ff0ff',16);tone(420,.25,'triangle',.12,.6);return}
   b.sink=null;
   if(b.type==='puck'&&k==='hole'){b.alive=false;if(!pucksLeft())(G.free?freeDone():win());return}
@@ -1285,8 +1382,8 @@ function railFx(t,W,H){const st=railStyle(),T=TT,h=st.h,cx=W/2,cy=H/2,R=Math.hyp
 function buildCache(order,key){const W=cv.width,H=cv.height;for(const k of['base','rail','tmp'])if(!CACHE[k]||CACHE[k].width!==W||CACHE[k].height!==H){const c=document.createElement('canvas');c.width=W;c.height=H;CACHE[k]=c}
   CACHE.tmpc=CACHE.tmp.getContext('2d');const bc=CACHE.base.getContext('2d'),rc=CACHE.rail.getContext('2d');for(const c of[bc,rc]){c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,W,H);c.setTransform(DPR,0,0,DPR,0,0);c.translate(view.cx,view.cy);c.rotate(view.rot);c.scale(view.s,view.s);c.translate(-view.bx,-view.by)}
   const c0=ctx;ctx=bc;RC=rc;DMODE='static';try{for(const S of order)drawSurface(S)}finally{DMODE='all';ctx=c0}CACHE.key=key;CACHE.g=G}
-function drawObjects(S){
-  for(const t of G.tunnels)if(t.S===S){const g=ctx.createRadialGradient(t.x,t.y,t.r*.4,t.x,t.y,t.r*2);g.addColorStop(0,'#000');g.addColorStop(.48,'#000');g.addColorStop(.52,'rgba(63,240,255,.45)');g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(t.x,t.y,t.r*2,0,6.2832);ctx.fill();
+function drawObjects(S){for(const bd of G.boards||[])if(bd.S===S)carromArt(bd);
+  for(const t of G.tunnels)if(t.S===S&&!t.p){const g=ctx.createRadialGradient(t.x,t.y,t.r*.4,t.x,t.y,t.r*2);g.addColorStop(0,'#000');g.addColorStop(.48,'#000');g.addColorStop(.52,'rgba(63,240,255,.45)');g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(t.x,t.y,t.r*2,0,6.2832);ctx.fill();
     ctx.fillStyle='#000';ctx.beginPath();ctx.arc(t.x,t.y,t.r,0,6.2832);ctx.fill();ctx.setLineDash([16,10]);ctx.lineDashOffset=-TT*40;ctx.strokeStyle='#3ff0ff';ctx.lineWidth=5;ctx.shadowColor='#3ff0ff';ctx.shadowBlur=14;ctx.stroke();ctx.setLineDash([]);ctx.shadowBlur=0;
     for(let k=0;k<3;k++){const q=((TT*.8+k/3)%1);ctx.strokeStyle=`rgba(63,240,255,${(1-q)*.6})`;ctx.lineWidth=2;ctx.beginPath();ctx.arc(t.x,t.y,t.r*(1-q*.8),0,6.2832);ctx.stroke()}}
   for(const p of G.pits)if(p.S===S){ctx.fillStyle='#000';ctx.beginPath();ctx.roundRect?ctx.roundRect(p.x,p.y,p.w,p.h,26):ctx.rect(p.x,p.y,p.w,p.h);ctx.fill();ctx.setLineDash([14,12]);ctx.lineDashOffset=-TT*30;ctx.strokeStyle='rgba(255,80,110,.75)';ctx.lineWidth=3;ctx.stroke();ctx.setLineDash([])}
@@ -1322,9 +1419,20 @@ function cyl(x,y,z,r,H,side,top,ringCol,f){f=f||0;const[bx,by]=proj(x,y,z),[tx,t
   ctx.strokeStyle=ringCol(.18+f*.4);ctx.lineWidth=14+f*12;ctx.beginPath();ctx.ellipse(tx,ty,r*.92,ry*.92,0,0,6.2832);ctx.stroke();
   const tg=ctx.createRadialGradient(tx-r*.35,ty-ry*.5,1,tx,ty,r);tg.addColorStop(0,'#3a4060');tg.addColorStop(1,top);ctx.fillStyle=tg;ctx.beginPath();ctx.ellipse(tx,ty,r,ry,0,0,6.2832);ctx.fill();
   ctx.strokeStyle=f>.05?'#fff':ringCol(1);ctx.lineWidth=3.5;ctx.stroke();ctx.fillStyle='rgba(255,255,255,.5)';ctx.beginPath();ctx.ellipse(tx-r*.35,ty-ry*.35,r*.28,ry*.18,-.3,0,6.2832);ctx.fill()}
+function drawLoop(l){const px=-l.dy,py=l.dx,N=40,hue=TT*.15;for(const sd of[-1,1]){const pts=[];for(let k=0;k<=N;k++){const a=k/N*6.2832,f=l.R*Math.sin(a);pts.push(proj(l.x+l.dx*f+px*sd*l.hw,l.y+l.dy*f+py*sd*l.hw,l.z+l.R*(1-Math.cos(a))))}
+    for(const[w,al]of[[14,.12],[6,.35],[2.4,1]]){ctx.lineWidth=w;for(let k=1;k<pts.length;k++){ctx.strokeStyle=tc(hue+k/N,al,.3);seg(...pts[k-1],...pts[k])}}}
+  for(let k=0;k<N;k+=4){const a=k/N*6.2832,f=l.R*Math.sin(a),z=l.z+l.R*(1-Math.cos(a));ctx.strokeStyle=tc(hue+k/N,.35,.2);ctx.lineWidth=2;seg(...proj(l.x+l.dx*f+px*l.hw,l.y+l.dy*f+py*l.hw,z),...proj(l.x+l.dx*f-px*l.hw,l.y+l.dy*f-py*l.hw,z))}}
+function drawArch(x,y,dx,dy,z,W,R,col){const px=-dy,py=dx,H=R+26,bx=x,by=y;const box=[[bx-px*W,by-py*W],[bx+px*W,by+py*W],[bx+px*W-dx*40,by+py*W-dy*40],[bx-px*W-dx*40,by-py*W-dy*40]];
+  ctx.fillStyle='hsla(195,70%,10%,1)';for(let k=0;k<4;k++){const a=box[k],b=box[(k+1)%4];polyPath([proj(a[0],a[1],z),proj(b[0],b[1],z),proj(b[0],b[1],z+H),proj(a[0],a[1],z+H)]);ctx.fill()}
+  polyPath(box.map(q=>proj(q[0],q[1],z+H)));ctx.fillStyle='hsla(195,80%,16%,1)';ctx.fill();ctx.strokeStyle=col;ctx.lineWidth=3;ctx.stroke();
+  const arch=[];for(let k=0;k<=16;k++){const a=Math.PI*k/16;arch.push(proj(bx+px*Math.cos(a)*R,by+py*Math.cos(a)*R,z+Math.sin(a)*(R+10)))}
+  polyPath(arch);ctx.fillStyle='#000';ctx.fill();ctx.strokeStyle=col;ctx.lineWidth=4;ctx.shadowColor=col;ctx.shadowBlur=16;ctx.beginPath();arch.forEach(([x,y],k)=>k?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();ctx.shadowBlur=0}
 function drawRaised(S){
+  for(const l of G.loops)if(l.S===S)drawLoop(l);
+  for(const t of G.tunnels)if(t.p&&t.S===S)drawArch(t.x,t.y,-t.idx,-t.idy,t.z,PR+22,PR+8,'#ffd34a');
   G.holes.forEach((h,k)=>{if(h.S!==S||h.full||!cond(h.when))return;const[bx,by]=proj(h.x,h.y,h.z),tx=bx,ty=by-120*KZ;ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=4;ctx.lineCap='round';seg(bx,by,tx,ty);const wv=Math.sin(TT*4)*6;ctx.fillStyle=tc(k*.3+.1,.95,.1);ctx.shadowColor=tc(k*.3+.1,1);ctx.shadowBlur=16;ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(tx+62,ty+18+wv);ctx.lineTo(tx,ty+38);ctx.closePath();ctx.fill();ctx.shadowBlur=0});
-  for(const t of G.tunnels)if(t.eS===S){const px=-t.dy,py=t.dx,W=PR+34,bx=t.ex-t.dx*10,by=t.ey-t.dy*10,z=t.ez,H=96;
+  for(const t of G.tunnels)if(t.eS===S&&t.p){drawArch(t.ex-t.dx*10,t.ey-t.dy*10,t.dx,t.dy,t.ez,PR+22,PR+8,'#ffd34a')}
+  for(const t of G.tunnels)if(t.eS===S&&!t.p){const px=-t.dy,py=t.dx,W=PR+34,bx=t.ex-t.dx*10,by=t.ey-t.dy*10,z=t.ez,H=96;
     const back=[[bx-px*W-t.dx*40,by-py*W-t.dy*40],[bx+px*W-t.dx*40,by+py*W-t.dy*40]];
     const box=[[bx-px*W,by-py*W],[bx+px*W,by+py*W],[back[1][0],back[1][1]],[back[0][0],back[0][1]]];
     ctx.fillStyle='hsla(195,70%,10%,1)';for(let k=0;k<4;k++){const a=box[k],b=box[(k+1)%4];polyPath([proj(a[0],a[1],z),proj(b[0],b[1],z),proj(b[0],b[1],z+H),proj(a[0],a[1],z+H)]);ctx.fill()}
@@ -1849,7 +1957,7 @@ resize();show('home');requestAnimationFrame(frame);
 <script>
 /* lazotron.com demo: the first 10 holes are free to play in the browser; the full game is on Google Play */
 (()=>{const DEMO=10,HOME='https://lazotron.com/';
-function demoEnd(why){modal(`<h2>${why==='shop'?'Star packs are in the app':'That’s the free demo!'}</h2><p class="note" style="font-size:15px;margin:8px 0 4px">${why==='shop'?'Buying stars works in the Android app.':'You’ve played the 10 demo holes. Get all 500 holes, boosters and the Star Machine in the Android app.'}</p><p class="note">Coming soon to Google Play.</p>`,[{label:'Get the app',fn:()=>{location.href=HOME}},{label:'Back',cls:'ghost'}])}
+function demoEnd(why){modal(`<h2>${why==='shop'?'Star packs are in the app':'That’s the free demo!'}</h2><p class="note" style="font-size:15px;margin:8px 0 4px">${why==='shop'?'Buying stars works in the Android app.':'You’ve played the 10 demo holes. Get all 1,000 holes, boosters and the Star Machine in the Android app.'}</p><p class="note">Coming soon to Google Play.</p>`,[{label:'Get the app',fn:()=>{location.href=HOME}},{label:'Back',cls:'ghost'}])}
 const _pre=preLevel;preLevel=function(i){if(Math.min(i,mapTarget())>=DEMO||i>=DEMO)return demoEnd();return _pre.apply(this,arguments)};
 const _st=start;start=function(i,mode){if(!mode&&i>=DEMO)return demoEnd();return _st.apply(this,arguments)};
 starShop=function(){demoEnd('shop')};
