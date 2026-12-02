@@ -683,13 +683,15 @@ function crRack(){const F=G.cr,B=F.b,cx=(B.l+B.r)/2,cy=(B.t+B.b)/2-(B.b-B.t)*.12
   G.total=F.discs.length;F.striker=crDisc(cx,B.b-(B.b-B.t)*.16,F.sr,3);F.discs.push(F.striker);G.bodies=F.discs;G.striker=F.striker}
 function freeStart(mode){achieve(mode==='duo'?'duo':'free_play');show('game');fx=[];banners=[];drag=null;
   G={F:1,free:mode,i:-1,turn:0,score:[0,0],moves:0,sunk:0,over:false,paused:false,hist:[],T:0,L:{max:1e9,pucks:[0,0],name:'Free Play'},cr:{discs:[],hits:[],fx:[]},bodies:[],shotLive:0};
-  crLayout();crRack();$('#hBtns').classList.add('hidden');$('#bBoost').classList.add('hidden');pwHud();hud();if(mode==='duo'&&!NET){banner('Player 1 · white pucks','#ff5a6e');banner('Player 2 · dark pucks','#3ff0ff')}}
+  crLayout();crRack();try{tone(440,.02,'sine',.0001);tone(900,.02,'square',.0001)}catch(e){}$('#hBtns').classList.add('hidden');$('#bBoost').classList.add('hidden');pwHud();hud();if(mode==='duo'&&!NET){banner('Player 1 · white pucks','#ff5a6e');banner('Player 2 · dark pucks','#3ff0ff')}}
 function crBase(p){const B=G.cr.b,H=B.b-B.t;return p?B.t+H*.16:B.b-H*.16}
 function crPlaceStriker(p){const F=G.cr,s=F.striker,B=F.b,y=crBase(p),cx=(B.l+B.r)/2;let x=cx;
   for(let k=0;k<40;k++){const xx=cx+((k%2?1:-1)*Math.ceil(k/2))*s.r*1.1;if(F.discs.every(o=>o===s||!o.alive||o.sink||hyp(o.x-xx,o.y-y)>o.r+s.r+3)){x=xx;break}}
   Object.assign(s,{x,y,vx:0,vy:0,sink:null,alive:true,pop:1,wt:[]})}
 function crSink(d,k){const F=G.cr;d.sink={k,t:0,x0:d.x,y0:d.y};d.vx=d.vy=0;F.fx.push({x:F.pk[k][0],y:F.pk[k][1],t:0,life:.6,ring:1});tone(700,.35,'sine',.18,.3);buzz(25)}
-function crBounce(d,side,at){const sp=hyp(d.vx,d.vy);if(sp<40)return;G.cr.hits.push({side,at,t:1,amp:Math.min(1,sp/900)});if(sp>200){buzz(6);tone(200+Math.random()*60,.06,'triangle',.05)}}
+// sound budget: at most 3 clicks per frame, so the break (a dozen hits at once) doesn't stall the phone
+const SB={t:-1,n:0};function sndOk(){if(SB.t!==TT){SB.t=TT;SB.n=0}return SB.n++<3}
+function crBounce(d,side,at){const sp=hyp(d.vx,d.vy);if(sp<40)return;G.cr.hits.push({side,at,t:1,amp:Math.min(1,sp/900)});if(sp>200&&sndOk()){buzz(6);tone(200+Math.random()*60,.06,'triangle',.05)}}
 function crShoot(d,dx,dy,p){const l=hyp(dx,dy)||1;d.vx=dx/l*p;d.vy=dy/l*p;G.moves++;G.shotLive=1;G.shotSunk=0;G.foul=0;G.shotOwn=0;G.shotOpp=0;G.lazoFoul=0;tone(240,.08,'triangle',.1,1.6);buzz(14);hud()}
 function crStill(){return G.cr.discs.every(d=>!d.alive||(!d.sink&&hyp(d.vx,d.vy)<8))}
 function crStep(dt){const F=G.cr,B=F.b,sub=4,h=dt/sub;G.T+=dt;
@@ -705,7 +707,7 @@ function crStep(dt){const F=G.cr,B=F.b,sub=4,h=dt/sub;G.T+=dt;
       const dx=b.x-a.x,dy=b.y-a.y,R=a.r+b.r,d2=dx*dx+dy*dy;if(d2>=R*R||d2<1e-6)continue;const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,ov=R-d,im=1/a.m+1/b.m;
       a.x-=nx*ov*(1/a.m)/im;a.y-=ny*ov*(1/a.m)/im;b.x+=nx*ov*(1/b.m)/im;b.y+=ny*ov*(1/b.m)/im;
       const rel=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;if(rel<=0)continue;const J=1.95*rel/im;a.vx-=J/a.m*nx;a.vy-=J/a.m*ny;b.vx+=J/b.m*nx;b.vy+=J/b.m*ny;
-      if(rel>120){F.fx.push({x:a.x+nx*a.r,y:a.y+ny*a.r,t:0,life:.35,ring:0,s:Math.min(1,rel/900)});tone(900+Math.random()*300,.04,'square',Math.min(.08,rel/9000))}}}}
+      if(rel>120){F.fx.push({x:a.x+nx*a.r,y:a.y+ny*a.r,t:0,life:.35,ring:0,s:Math.min(1,rel/900)});if(sndOk())tone(900+Math.random()*300,.04,'square',Math.min(.1,rel/9000*(SB.n===1?1.6:1)))}}}}
   for(const d of F.discs){if(!d.alive||!d.sink)continue;d.sink.t+=dt;if(d.sink.t<.3||netPredicting())continue;d.alive=false;
     if(d.type==='striker'){G.foul=1;banner('Foul! Striker pocketed','#ff5a6e');crPlaceStriker(G.free==='duo'?G.turn:0)}
     else{G.sunk++;freeSunk(d);if(!pucksLeft()&&!G.over)freeDone()}}
