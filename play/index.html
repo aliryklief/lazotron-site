@@ -192,6 +192,8 @@ button{font:inherit;color:inherit}
 .nspin{width:34px;height:34px;margin:14px auto;border-radius:50%;border:3px solid #ffffff22;border-top-color:#3ff0ff;animation:nsp 1s linear infinite}@keyframes nsp{to{transform:rotate(360deg)}}
 .olist{display:flex;flex-direction:column;gap:8px;margin-top:14px;text-align:left}
 .ojoin{display:flex;gap:8px;margin-top:6px}.ojoin input{flex:1;min-width:0;background:#000;border:1.5px solid #ffffff33;border-radius:14px;color:#fff;font:22px 'Russo One',sans-serif;letter-spacing:6px;text-align:center;padding:10px}.ojoin .btn{flex:none;padding:0 22px}
+.board{list-style:none;margin:10px 0 0;padding:0;max-height:46vh;overflow:auto;text-align:left}.board li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px}.board li:nth-child(odd){background:#ffffff08}.board li.me{background:#ff5a6e22;outline:1px solid #ff5a6e66}
+.board i{width:28px;font-style:normal;color:#ffffff88;font-family:'Russo One',sans-serif}.board b{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.board span{font-family:'Russo One',sans-serif;color:#ffd34a}.myrank{margin-top:10px;color:#ffffffcc}
 </style></head><body>
 <canvas id="cv"></canvas>
 
@@ -969,7 +971,7 @@ function closeModal(){$('#modal').classList.remove('show')}
 function banner(text,col){if(SIM)return;banners.push({text,col,t:0})}
 function spark(x,y,z,col,n){if(SIM)return;for(let i=0;i<n;i++){const a=Math.random()*6.28,s=80+Math.random()*420;fx.push({x,y,z:z||0,vx:Math.cos(a)*s,vy:Math.sin(a)*s,t:0,life:.35+Math.random()*.4,col,h:Math.random()})}}
 function hud(){if(SIM)return;if(!G)return;$('#bUndo').disabled=G.over||(!(G.hist&&G.hist.length)&&(G.free||undosLeft()>0));{const u=$('#uCnt');if(u)u.textContent=G.free?'':undosLeft()}const pl=pucksLeft(),R=$('#hR');
-  if(netOn()){const mine=G.turn===NET.me,duo=NET.mode==='duo';$('#hK').textContent=(mine?'YOUR TURN':(duo?'THEIR TURN':'FRIEND’S TURN'))+(duo?(G.turn?' · DARK':' · WHITE'):'');$('#hT').textContent=duo?`${G.score[NET.me]} – ${G.score[1-NET.me]}`:`${G.sunk} / ${G.total||13}`;$('#hT').style.color=mine?'#ff5a6e':'#3ff0ff';$('#hM').textContent=duo?pl:G.moves;$('#hML').textContent=duo?'left':'shots';R.classList.remove('low');return}
+  if(netOn()){const mine=G.turn===NET.me,duo=NET.mode==='duo';$('#hK').textContent=(mine?'YOUR TURN':(themName().toUpperCase()+'’S TURN'))+(duo?(G.turn?' · DARK':' · WHITE'):'');$('#hT').textContent=duo?`${G.score[NET.me]} – ${G.score[1-NET.me]}`:`${G.sunk} / ${G.total||13}`;$('#hT').style.color=mine?'#ff5a6e':'#3ff0ff';$('#hM').textContent=duo?pl:G.moves;$('#hML').textContent=duo?'left':'shots';R.classList.remove('low');return}
   if(G.free==='duo'){$('#hK').textContent=`PLAYER ${G.turn+1} · ${G.turn?'DARK':'WHITE'}`;$('#hT').textContent=`${G.score[0]} – ${G.score[1]}`;$('#hT').style.color=G.turn?'#3ff0ff':'#ff5a6e';$('#hM').textContent=pl;$('#hML').textContent='left';R.classList.remove('low');return}
   $('#hT').style.color='';if(G.free){$('#hK').textContent='FREE PLAY';$('#hT').textContent=`${G.sunk} / ${G.total||13}`;$('#hM').textContent=G.moves;$('#hML').textContent='shots';R.classList.remove('low');return}
   const left=Math.max(0,MX()-G.moves);$('#hK').textContent=G.L.pucks.length>1?`HOLE · ${pl} PUCKS`:'HOLE';$('#hT').textContent=G.i+1;$('#hM').textContent=left;$('#hML').textContent=left===1?'move':'moves';R.classList.toggle('low',left<=2)}
@@ -1631,7 +1633,7 @@ function toU(x,y){const B=G.cr.b,W=B.r-B.l;let u=(x-B.l)/W,v=(y-B.t)/W;if(netFli
 function fromU(u,v){const B=G.cr.b,W=B.r-B.l;if(netFlip()){u=1-u;v=NET_ASPECT-v}return[B.l+u*W,B.t+v*W]}
 const tW=()=>{const B=G.cr.b;return B.r-B.l};
 function netSend(o){try{if(NET&&NET.conn&&NET.conn.open)NET.conn.send(o)}catch(e){}}
-function netName(i){return i===NET.me?'You':(NET.mode==='coop'?'Friend':'Them')}
+function themName(){return NET&&NET.them&&NET.them.name?NET.them.name:(NET&&NET.mode==='coop'?'Friend':'Them')}
 
 // ---- table state out (host) / in (other phone) ----
 function netSnap(){const F=G.cr,W=tW();return{k:'s',d:F.discs.map(d=>{const[u,v]=toU(d.x,d.y),f=netFlip()?-1:1;return[+u.toFixed(5),+v.toFixed(5),+(d.vx*f/W).toFixed(4),+(d.vy*f/W).toFixed(4),d.alive?1:0,d.sink?(netFlip()?PKFLIP[d.sink.k]:d.sink.k):-1,d.sink?+d.sink.t.toFixed(3):0]}),
@@ -1656,17 +1658,19 @@ function netDrawRemoteAim(){const F=G.cr,a=F.raim,s=F.striker;if(!a||G.shotLive|
   for(let i=1;i<=14;i++){const t=i/14;ctx.fillStyle=`rgba(255,255,255,${.45*(1-t)})`;ctx.beginPath();ctx.arc(s.x+dx/pull*t*len,s.y+dy/pull*t*len,2.2,0,6.2832);ctx.fill()}}
 
 // ---- turns, banners and the end ----
-function netTurnBanner(again,first){const mine=G.turn===NET.me;banner._local=1;try{if(first&&NET.mode==='duo')banner(`You’re ${colName(NET.me)}`,NET.me?'#3ff0ff':'#ff5a6e');banner(again?(mine?'Go again!':'They go again'):(mine?'Your turn':(NET.mode==='coop'?'Friend’s turn':'Their turn')),mine?'#ff5a6e':'#3ff0ff')}finally{banner._local=0}}
+function netTurnBanner(again,first){const mine=G.turn===NET.me;banner._local=1;try{if(first&&NET.mode==='duo')banner(`You’re ${colName(NET.me)}`,NET.me?'#3ff0ff':'#ff5a6e');banner(again?(mine?'Go again!':`${themName()} goes again`):(mine?'Your turn':`${themName()}’s turn`),mine?'#ff5a6e':'#3ff0ff')}finally{banner._local=0}}
 function netEvent(m){if(m.k==='ban'){banner._local=1;try{banner(m.text,m.col)}finally{banner._local=0}}else if(m.k==='turn')netTurnBanner(m.again);else if(m.k==='end')netEnd()}
 function netEnd(){if(G.over&&G._endShown)return;G.over=true;G._endShown=1;[523,659,784,1046].forEach((f,k)=>setTimeout(()=>tone(f,.25,'triangle',.14),k*110));const g0=G;
   setTimeout(()=>{if(G!==g0)return;const again={label:'Play again',fn:()=>netAgain()},leave={label:'Leave',cls:'ghost',fn:()=>netLeave(1)};
-    if(NET.mode==='duo'){const me=G.score[NET.me],th=G.score[1-NET.me];modal(`<div class="res"><h2>${me===th?'Draw':me>th?'You win!':'They win'}</h2><div><span style="color:#ff5a6e">You ${me}</span> · <span style="color:#3ff0ff">Them ${th}</span></div></div>`,[again,leave],'res')}
+    if(NET.mode==='duo'){const me=G.score[NET.me],th=G.score[1-NET.me];const nm=themName().replace(/</g,''),ranked=NET.quick&&NET.mid&&NET.them;modal(`<div class="res"><h2>${me===th?'Draw':me>th?'You win!':nm+' wins'}</h2><div><span style="color:#ff5a6e">You ${me}</span> · <span style="color:#3ff0ff">${nm} ${th}</span></div>${ranked&&me>th?'<div class="note" id="rankLine">Saving your point…</div>':''}</div>`,[again,leave],'res');
+      if(ranked){const uid=save.fb&&save.fb.uid,win=me>th?uid:th>me?NET.them.uid:'draw';fbReport(NET.mid,win).then(p=>{const el=$('#rankLine');if(el)el.textContent=p?`+1 point! You have ${p}`:'Point not saved this time'}).catch(()=>{const el=$('#rankLine');if(el)el.textContent='Point not saved (no internet)'})}}
     else modal(`<div class="res"><h2>Table cleared!</h2><div>${G.moves} shots together</div></div>`,[again,leave],'res')},700)}
 function netAgain(){if(!NET)return;closeModal();if(NET.auth){netStartGame(1)}else{netSend({k:'again'});banner('Waiting for the host…','#3ff0ff')}}
 
 // ---- starting a table ----
-function netStartGame(fresh){const mode=NET.mode;freeStart(mode);G.net=1;NET.firstSnap=1;
-  if(NET.auth){netSend({k:'hello',mode,you:1-NET.me,fresh:1});netSnapNow();NET.firstSnap=0;netTurnBanner(0,1)}hud()}
+function netRankStart(){if(!NET||!NET.auth||!NET.quick||!NET.them||!NET.them.uid||NET.mid||NET.midBusy||!netOn()||G.over)return;NET.midBusy=1;const n=NET;fbAuth().then(me=>fbMatchCreate(me,n.them.uid)).then(mid=>{n.midBusy=0;if(mid&&NET===n){n.mid=mid;netSend({k:'mid',mid})}}).catch(()=>{n.midBusy=0})}
+function netStartGame(fresh){const mode=NET.mode;NET.mid=null;freeStart(mode);G.net=1;NET.firstSnap=1;
+  if(NET.auth){netSend({k:'hello',mode,you:1-NET.me,fresh:1});netSnapNow();NET.firstSnap=0;netTurnBanner(0,1);netRankStart()}hud()}
 function netSnapNow(){if(NET&&NET.auth&&netOn()){netSend(netSnap());NET.snapT=performance.now()}}
 // host: called every frame
 function netTick(){if(!NET)return;{const t=performance.now(),c=NET.conn;if(c&&c.open){if(t-(NET.pingT||0)>1500){NET.pingT=t;netSend({k:'p'})}if(t-(NET.lastRx||t)>7000){NET.conn=null;try{c.close()}catch(e){}netLost()}}}if(netOn()){const t=performance.now(),moving=G.shotLive||G.cr.discs.some(d=>d.sink&&d.alive);
@@ -1676,11 +1680,13 @@ function netTick(){if(!NET)return;{const t=performance.now(),c=NET.conn;if(c&&c.
 // ---- connection ----
 function netLoad(){return Promise.resolve(window.Peer?1:Promise.reject(new Error('Online play needs the internet')))}
 function netStatus(html,btns){modal(`<div class="rk">ONLINE</div>${html}`,btns||[{label:'Cancel',cls:'ghost',fn:()=>netLeave(1)}])}
-function netWire(conn){NET.conn=conn;NET.lastRx=performance.now();conn.on('data',m=>{if(NET&&NET.conn===conn)NET.lastRx=performance.now();try{netMsg(m)}catch(e){console.warn(e)}});conn.on('close',()=>{if(NET&&NET.conn===conn)netLost()});conn.on('error',()=>{if(NET&&NET.conn===conn)netLost()})}
+function netWire(conn){NET.conn=conn;NET.lastRx=performance.now();fbAuth().then(uid=>{if(NET&&NET.conn===conn)netSend({k:'id',uid,name:save.pname||''})}).catch(()=>{});conn.on('data',m=>{if(NET&&NET.conn===conn)NET.lastRx=performance.now();try{netMsg(m)}catch(e){console.warn(e)}});conn.on('close',()=>{if(NET&&NET.conn===conn)netLost()});conn.on('error',()=>{if(NET&&NET.conn===conn)netLost()})}
 function netMsg(m){if(!NET)return;
   if(m.k==='hello'){NET.me=m.you;NET.mode=m.mode;NET.auth=false;NET.waitT=0;closeModal();
     if(netOn()&&!m.fresh){G.net=1;G.over=false;NET.firstSnap=1;banner('Back online','#3ff0ff')}else netStartGame(0);return}
   if(m.k==='busy'){if(NET.onBusy)NET.onBusy();return}
+  if(m.k==='id'){NET.them={uid:String(m.uid||''),name:cleanName(m.name)};netRankStart();hud();return}
+  if(m.k==='mid'){NET.mid=m.mid;return}
   if(!netOn())return;
   if(m.k==='s'){if(!NET.auth)netApply(m)}
   else if(m.k==='shot')netShotIn(m);
@@ -1749,11 +1755,12 @@ function netLeave(toHome){const n=NET;NET=null;if(n){try{if(n.conn&&n.conn.open)
 // ---- the Online menu ----
 function onlineMenu(){if(!window.Peer)return modal('<h2>Online</h2><p>Online play needs the internet.</p>',[{label:'OK'}]);
   modal(`<div class="rk">ONLINE</div><div class="olist">
-    <button class="srow" id="oQuick"><span><b>Quick Match</b><small>Play 2 players against anyone online</small></span><i class="rz">›</i></button>
+    <button class="srow" id="oQuick"><span><b>Quick Match</b><small>Play anyone online · win to earn a point</small></span><i class="rz">›</i></button>
+    <button class="srow" id="oBoard"><span><b>Leaderboard</b><small>${save.pname?`You’re ${save.pname.replace(/</g,'')} · tap to see the top players`:'1 point for every Quick Match win'}</small></span><i class="rz">›</i></button>
     <button class="srow" id="oDuo"><span><b>Host 2 players</b><small>Get a code for a friend, most pucks wins</small></span><i class="rz">›</i></button>
     <button class="srow" id="oCoop"><span><b>Host team up</b><small>Clear the table together, taking turns</small></span><i class="rz">›</i></button>
     <div class="ojoin"><input id="oCode" inputmode="numeric" maxlength="4" placeholder="Room code" autocomplete="off"><button class="btn" id="oJoin">Join</button></div></div>`,[{label:'Back',cls:'ghost'}]);
-  const m=$('#modal');m.querySelector('#oQuick').onclick=e=>{e.stopPropagation();netQuick()};m.querySelector('#oDuo').onclick=e=>{e.stopPropagation();netHost('duo')};m.querySelector('#oCoop').onclick=e=>{e.stopPropagation();netHost('coop')};
+  const m=$('#modal');m.querySelector('#oQuick').onclick=e=>{e.stopPropagation();save.pname?netQuick():askName(netQuick)};m.querySelector('#oBoard').onclick=e=>{e.stopPropagation();showBoard()};m.querySelector('#oDuo').onclick=e=>{e.stopPropagation();netHost('duo')};m.querySelector('#oCoop').onclick=e=>{e.stopPropagation();netHost('coop')};
   const inp=m.querySelector('#oCode');inp.onclick=e=>e.stopPropagation();inp.oninput=()=>{inp.value=inp.value.replace(/\D/g,'').slice(0,4)};inp.onkeydown=e=>{if(e.key==='Enter')netJoin(inp.value)};
   m.querySelector('#oJoin').onclick=e=>{e.stopPropagation();netJoin(inp.value)}}
 
@@ -1761,7 +1768,50 @@ function onlineMenu(){if(!window.Peer)return modal('<h2>Online</h2><p>Online pla
 {const b0=banner;banner=function(t,c){b0(t,c);if(!banner._local&&netOn()&&NET.auth)netSend({k:'ban',text:t,col:c})}}
 {const s0=crShoot;crShoot=function(d,dx,dy,p){if(netOn()&&!NET.remote){if(!netMine())return;NET.aimOn=0;netSend({k:'aim',on:0});if(!NET.auth)netShotOut(d,dx,dy,p)}return s0(d,dx,dy,p)}}
 
-window.__net={get NET(){return NET},netOn,toU,get G(){return G},crShoot:(...a)=>crShoot(...a),netLeave};
+/* ---- online points (Firebase, free plan): +1 for each Quick Match win, nothing lost for a loss ----
+   Each install signs in anonymously. Both phones report the winner of each Quick Match; the winner's
+   point is only added when both reports agree (enforced by the database rules), and only once. */
+const FB_KEY='AIzaSyAAT6lgHGeUxUenU0nQaKuCnIzRP5z9Djo',FBD='https://firestore.googleapis.com/v1/projects/morakli-play/databases/(default)/documents';
+let fbTok=null,fbExp=0,fbBusy=null;
+const fS=v=>({stringValue:v}),fI=v=>({integerValue:String(v)}),fB=v=>({booleanValue:v});
+async function fbAuth(){if(fbTok&&Date.now()<fbExp-60000)return save.fb.uid;if(fbBusy)return fbBusy;
+  fbBusy=(async()=>{try{save.fb=save.fb||{};const now=Date.now();
+    if(save.fb.rt){const r=await fetch(`https://securetoken.googleapis.com/v1/token?key=${FB_KEY}`,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(save.fb.rt)});
+      if(r.ok){const d=await r.json();fbTok=d.id_token;fbExp=now+d.expires_in*1000;save.fb.rt=d.refresh_token;save.fb.uid=d.user_id;persist();return save.fb.uid}}
+    const r=await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${FB_KEY}`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{"returnSecureToken":true}'});const d=await r.json();if(!d.idToken)throw new Error('sign-in');
+    fbTok=d.idToken;fbExp=now+d.expiresIn*1000;save.fb={uid:d.localId,rt:d.refreshToken};persist();return d.localId}finally{fbBusy=null}})();return fbBusy}
+async function fbReq(m,path,body){await fbAuth();const r=await fetch(FBD+path,{method:m,headers:{'Authorization':'Bearer '+fbTok,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});let d=null;try{d=await r.json()}catch(e){}return{ok:r.ok,status:r.status,d}}
+async function fbMe(){const uid=await fbAuth(),r=await fbReq('GET',`/players/${uid}`);if(r.ok&&r.d.fields)return{uid,name:r.d.fields.name.stringValue,points:+r.d.fields.points.integerValue};return{uid,name:null,points:0,missing:1}}
+async function fbSetName(n){const me=await fbMe();if(me.missing)return fbReq('PATCH',`/players/${me.uid}?currentDocument.exists=false`,{fields:{name:fS(n),points:fI(0),last:fS('')}});return fbReq('PATCH',`/players/${me.uid}?updateMask.fieldPaths=name`,{fields:{name:fS(n)}})}
+const cleanName=n=>String(n||'').replace(/[^\p{L}\p{N} _.\-]/gu,'').replace(/\s+/g,' ').trim().slice(0,16);
+// a ranked match: the host makes the record, both phones report the winner, the winner collects
+async function fbMatchCreate(a,b){const mid=a.slice(0,10)+'_'+Date.now().toString(36);const r=await fbReq('PATCH',`/matches/${mid}?currentDocument.exists=false`,{fields:{a:fS(a),b:fS(b),wa:fS(''),wb:fS(''),paid:fB(false)}});return r.ok?mid:null}
+async function fbReport(mid,winner){const uid=await fbAuth(),r0=await fbReq('GET',`/matches/${mid}`);if(!r0.ok)return null;const f=r0.d.fields,field=f.a.stringValue===uid?'wa':'wb';
+  if(f[field].stringValue==='')await fbReq('PATCH',`/matches/${mid}?updateMask.fieldPaths=${field}`,{fields:{[field]:fS(winner)}});
+  if(winner!==uid)return null;
+  for(let i=0;i<12;i++){const r=await fbReq('GET',`/matches/${mid}`);if(r.ok){const g=r.d.fields;if(g.paid.booleanValue)return null;
+      if(g.wa.stringValue===uid&&g.wb.stringValue===uid){const me=await fbMe();if(me.missing)return null;
+        const doc=p=>`projects/morakli-play/databases/(default)/documents/${p}`;
+        const c=await fbReq('POST',':commit',{writes:[{update:{name:doc('matches/'+mid),fields:{paid:fB(true)}},updateMask:{fieldPaths:['paid']}},{update:{name:doc('players/'+uid),fields:{points:fI(me.points+1),last:fS(mid)}},updateMask:{fieldPaths:['points','last']}}]});
+        return c.ok?me.points+1:null}
+      if(g.wa.stringValue&&g.wb.stringValue)return null}
+    await new Promise(r=>setTimeout(r,1500))}return null}
+async function fbTop(){const r=await fbReq('POST',':runQuery',{structuredQuery:{from:[{collectionId:'players'}],orderBy:[{field:{fieldPath:'points'},direction:'DESCENDING'}],limit:30}});
+  return r.ok?r.d.filter(x=>x.document).map(x=>({uid:x.document.name.split('/').pop(),name:x.document.fields.name.stringValue,points:+x.document.fields.points.integerValue})):null}
+async function fbRank(points){const r=await fbReq('POST',':runAggregationQuery',{structuredAggregationQuery:{structuredQuery:{from:[{collectionId:'players'}],where:{fieldFilter:{field:{fieldPath:'points'},op:'GREATER_THAN',value:fI(points)}}},aggregations:[{alias:'n',count:{}}]}});
+  try{return +r.d[0].result.aggregateFields.n.integerValue+1}catch(e){return null}}
+// ask for a leaderboard name once, then carry on
+function askName(then){const cur=save.pname||'';modal(`<div class="rk">YOUR NAME</div><p class="note">Shown on the leaderboard and to the players you meet.</p><div class="ojoin"><input id="oName" maxlength="16" placeholder="Name" value="${cur.replace(/"/g,'')}" autocomplete="off" style="letter-spacing:1px"></div>`,
+  [{label:'Cancel',cls:'ghost'},{label:'Save',fn:()=>{}}]);const m=$('#modal'),inp=m.querySelector('#oName');inp.onclick=e=>e.stopPropagation();setTimeout(()=>inp.focus(),400);
+  const go=()=>{const n=cleanName(inp.value);if(!n){inp.focus();return}save.pname=n;persist();closeModal();fbSetName(n).catch(()=>{});then&&then()};
+  m.querySelector('.btns .btn:not(.ghost)').onclick=e=>{e.stopPropagation();go()};inp.onkeydown=e=>{if(e.key==='Enter')go()}}
+async function showBoard(){modal('<div class="rk">LEADERBOARD</div><div class="nspin"></div>',[{label:'Back',cls:'ghost',fn:()=>onlineMenu()}]);
+  try{const[top,me]=await Promise.all([fbTop(),fbMe()]);const rank=me.missing?null:await fbRank(me.points);if(!$('#modal').classList.contains('show'))return;
+    const rows=(top||[]).map((p,i)=>`<li class="${p.uid===me.uid?'me':''}"><i>${i+1}</i><b>${p.name.replace(/</g,'')}</b><span>${p.points}</span></li>`).join('')||'<li><b>No wins yet. Be the first!</b></li>';
+    modal(`<div class="rk">LEADERBOARD</div><p class="note">1 point for every Quick Match win</p><ol class="board">${rows}</ol>${me.missing?'':`<div class="myrank">You: <b>${me.points}</b> ${me.points===1?'point':'points'}${rank?` · #${rank}`:''}</div>`}`,[{label:'Back',cls:'ghost',fn:()=>onlineMenu()}])}
+  catch(e){modal('<div class="rk">LEADERBOARD</div><p>Couldn’t load the leaderboard. Check the internet.</p>',[{label:'Back',cls:'ghost',fn:()=>onlineMenu()}])}}
+
+window.__net={freeDone:()=>freeDone(),fbMe:()=>fbMe(),get NET(){return NET},netOn,toU,get G(){return G},crShoot:(...a)=>crShoot(...a),netLeave};
 window.__back=()=>{if($('#modal').classList.contains('show')){if(netOn()&&!G.over){closeModal();return 'ok'}if(NET&&!netOn()){netLeave(0);closeModal();return 'ok'}if(G&&G.paused){closeModal();G.paused=false;return 'ok'}if(G){showLevels();return 'ok'}closeModal();return 'ok'}if(G&&G.setup){$('#sClose').click();return 'ok'}if(scene==='game'&&G){if(netOn()){netAskLeave();return 'ok'}if(G.free)show('home');else pause();return 'ok'}if(scene==='levels'){show('home');return 'ok'}return 'exit'};
 // test helper: plays a hole with Master-Shot-style searches at three powers to check it can be finished
 function autoPlay(i,cap){start(i);G.introT=0;const max=cap||G.L.max;let moves=0;const res={par:G.L.par,max};
