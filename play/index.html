@@ -215,9 +215,23 @@ button{font:inherit;color:inherit}
 #hMid{gap:6px!important}
 #hBadge b{font-size:24px;white-space:nowrap}
 #hR{width:52px;min-width:52px;height:52px;box-sizing:border-box}#hR b{font-size:20px}#hR small{font-size:8px}
+
+/* first-holes coaching: a card and a glowing touch point that acts out the gesture */
+#coach{position:fixed;left:50%;top:calc(98px + env(safe-area-inset-top));transform:translateX(-50%) translateY(10px);width:min(88vw,380px);box-sizing:border-box;padding:13px 16px;border-radius:18px;background:rgba(8,9,20,.9);border:1.5px solid #ffd34a80;box-shadow:0 0 24px #ffd34a26;color:#e8ecff;font:500 15.5px/1.4 'Chakra Petch',sans-serif;text-align:center;pointer-events:none;z-index:40;opacity:0;transition:opacity .35s,transform .35s}
+#coach.on{opacity:1;transform:translateX(-50%) translateY(0)}#coach b{color:#ffd34a;font-weight:700}#coach small{display:block;margin-top:4px;color:#8d93b8;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.tdot{position:fixed;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:radial-gradient(circle,#fff 0 30%,#ffffffaa 45%,#ffffff00 70%);box-shadow:0 0 18px #fff8;pointer-events:none;z-index:39;opacity:0}
+.tdot::after{content:'';position:absolute;inset:-10px;border-radius:50%;border:2px solid #fff;opacity:0}
+.tdot.pull{animation:tPull 2.2s ease-in-out infinite}.tdot.steer{animation:tSteer 2.6s ease-in-out infinite}.tdot.hold{animation:tHold 2.4s ease-in-out infinite}
+.tdot.tap{animation:tTap 2.4s ease-out infinite}.tdot.tap::after{animation:tRing 2.4s ease-out infinite}
+@keyframes tPull{0%{opacity:0;transform:translate(0,0)}12%{opacity:1;transform:translate(0,0)}70%{opacity:1;transform:translate(0,22vh)}85%,100%{opacity:0;transform:translate(0,22vh)}}
+@keyframes tSteer{0%{opacity:0;transform:translate(0,0)}10%{opacity:1}40%{transform:translate(0,18vh)}60%{transform:translate(-16vw,17vh)}80%{opacity:1;transform:translate(14vw,17vh)}95%,100%{opacity:0;transform:translate(14vw,17vh)}}
+@keyframes tHold{0%{opacity:0;transform:translate(0,0)}10%{opacity:1}40%,100%{opacity:1;transform:translate(0,18vh)}}
+@keyframes tTap{0%,45%{opacity:0;transform:scale(1.4)}55%{opacity:1;transform:scale(.85)}70%{opacity:1;transform:scale(1)}85%,100%{opacity:0}}
+@keyframes tRing{0%,55%{opacity:0;transform:scale(.6)}60%{opacity:.9}90%,100%{opacity:0;transform:scale(1.8)}}
 </style></head><body>
 <canvas id="cv"></canvas>
 
+<div id="coach"></div><i class="tdot" id="td1"></i><i class="tdot" id="td2"></i>
 <div id="hud" class="hidden">
   <button class="sq rd ic hidden" id="bBoost" aria-label="Boosters"><svg viewBox="0 0 24 24"><path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z" fill="currentColor"/></svg></button>
   <button class="sq rd ic" id="bSM" aria-label="Star Machine"><svg viewBox="0 0 24 24"><path d="M12 3.2l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.6l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" fill="#ffd34a"/></svg><i id="smC"></i></button>
@@ -477,22 +491,31 @@ function genExtra(kind,pos,seq){const d=Math.min(1,pos/1000);
     let tracks,tee=['t',110,0],pucks,holes,extra={};
     if(kind==='board'){// one big carrom board
       const tl=Math.round(rr(1050,1350)),wd=Math.round(W*2.3);tracks=[C(0,0,'n',W,0,[['@','t'],['W',tl,wd]])];
-      const spots=[[tl-95,-(wd/2-95)],[tl-95,wd/2-95],[tl*.6,-(wd/2-85)],[tl*.6,wd/2-85],[tl-110,0],[tl*.62,0],[tl*.4,-(wd/2-85)],[tl*.4,wd/2-85]];
+      const spots=[[tl-95,-(wd/2-95)],[tl-95,wd/2-95],[tl/2,0],[tl-110,0],[tl/2,-(wd/2-75)],[tl/2,wd/2-75]];   // real carrom pockets: far corners, the centre, far middle, side middles
       const nh=2+Math.floor(R()*(3+d*2.2));holes=[];const pool=spots.slice();for(let k=0;k<nh&&pool.length;k++){const s=pool.splice(Math.floor(R()*pool.length),1)[0];holes.push(['t',Math.round(s[0]),Math.round(s[1])])}
       const np=1+Math.floor(R()*(1.6+d*1.6));pucks=[];for(let k=0;k<np;k++)pucks.push(['t',Math.round(rr(360,tl*.5)),Math.round(rr(-.3,.3)*wd)]);
-      const no=1+Math.floor(R()*(1+d*4));for(let k=0;k<no;k++){const c=pick(['post','post','wall','spin','mover','well','pad']),at=rr(.45,.85)*tl,s=sd();feat+=.35;
-        if(c==='post')obs.bumpers.push(['t',at,s*rr(0,.35)*wd,rr(34,44)]);
-        else if(c==='wall')obs.walls.push(['t',at,s*rr(.05,.3)*wd,'t',at+rr(-120,120),s*rr(.15,.4)*wd]);
-        else if(c==='spin')obs.spinners.push(['t',at,s*rr(0,.2)*wd,wd*rr(.12,.18),rr(1.2,2)*sd()]);
-        else if(c==='mover')obs.movers.push(['t',at,-wd*.32,'t',at,wd*.32,28,rr(.8,1.6),R()*6]);
-        else if(c==='well')obs.wells.push(['t',at,s*rr(.1,.3)*wd,80,1000+d*600]);
-        else obs.pads.push(['t',at-90,s*wd*.47,'t',at+90,s*wd*.47])}
+      // obstacles follow the board's own markings (centre circle, baselines, corner arrows), never just dropped anywhere
+      const m=Math.min(wd-70,tl-70),P=(u,v)=>['t',Math.round(tl/2+v),Math.round(u)],hp=holes.map(h=>[h[2],h[1]-tl/2]);
+      const clearOf=(u,v,r)=>hp.every(([hu,hv])=>Math.hypot(hu-u,hv-v)>r);
+      const cHole=hp.some(([u,v])=>Math.hypot(u,v)<40),centre=cHole?pick(['ring','ring','none']):pick(['ring','spin','well','none']),far=pick(d<.3?['guards','none','posts']:['guards','line','mover','posts','guards']),side=R()<.25+d*.3;
+      if(centre==='ring'){const n=cHole?6:4+Math.floor(R()*2.5),r0=m*.14,o=cHole?-Math.PI/2:R()*Math.PI;for(let k=cHole?1:0;k<n;k++){const a=o+k*6.2832/n;obs.bumpers.push([...P(Math.cos(a)*r0,Math.sin(a)*r0),26])}   /* round a centre pocket: a fort with its door facing you */feat+=.6}
+      else if(centre==='spin'){obs.spinners.push([...P(0,0),m*.13,rr(1.2,2)*sd()]);feat+=.5}
+      else if(centre==='well'){obs.wells.push([...P(0,0),m*.14,1000+d*600]);feat+=.4}
+      const a=m*.32,b1=m*.36;
+      if(far==='guards'){for(const[hu,hv]of hp){if(Math.hypot(hu,hv)<40||(centre==='ring'&&Math.abs(hv)<m*.2))continue;const L=Math.hypot(hu,hv)||1,ux=-hu/L,uy=-hv/L,g=120;if(Math.abs(hu)>m*.25&&Math.abs(hv)>m*.25)obs.bumpers.push([...P(hu+ux*g,hv+uy*g),24]);   // on the corner arrow, in front of the pocket
+          else{const px=-uy,py=ux;for(const sg of[-1,1])obs.bumpers.push([...P(hu+ux*g+px*sg*62,hv+uy*g+py*sg*62),22])}}feat+=.3*hp.length}  // two posts framing an edge pocket
+      else if(far==='line'&&clearOf(0,b1,90)){obs.walls.push([...P(-a,b1),...P(a,b1)]);feat+=.5}            // a wall laid exactly on the far baseline
+      else if(far==='mover'&&clearOf(0,b1,90)){obs.movers.push([...P(-a,b1),...P(a,b1),28,rr(.8,1.4),R()*6]);feat+=.6}  // a slider running along the far baseline
+      else if(far==='posts'){for(const sg of[-1,1])if(clearOf(sg*a,b1,90))obs.bumpers.push([...P(sg*a,b1),24]);feat+=.4}  // posts sitting on the baseline circles
+      if(side){for(const sg of[-1,1])obs.pads.push([...P(sg*(wd/2-40),-m*.15),...P(sg*(wd/2-40),m*.15)]);feat+=.2}       // boost strips along both side rails
+      // pucks stay clear of the centre ring and the start
+      if(centre!=='none')pucks=pucks.map(q=>{const v=q[1]-tl/2;return Math.hypot(q[2],v)<m*.22?['t',Math.round(tl/2-m*.3),q[2]]:q});
       extra.boards=[['t',tl/2,0,wd-70,tl-70]];feat+=np*.9+nh*-.15;}
     else if(kind==='spiral'){// winds inwards: each lap a little shorter
       const gap=W+rr(150,230),A=Math.round(rr(1300,1700)),turns=4+Math.floor(R()*(2+d*3)),dirn=R()<.5?'R':'L',st=[['@','t'],['s',A]];let len=A;
-      for(let k=0;k<turns;k++){st.push([dirn]);if(k%2===1)len-=gap;if(len<380)break;st.push(['@','o'+k],['s',Math.round(len)])}
+      const mk=[];for(let k=0;k<turns;k++){st.push([dirn]);if(k%2===1)len-=gap;if(len<380)break;st.push(['@','o'+k],['s',Math.round(len)]);mk.push(k)}
       st.push(['@','h'],['s',420]);tracks=[C(0,0,'n',W,0,st)];pucks=[['t',340,rr(-.15,.15)*W]];holes=[['h',250,0]];feat+=turns*.5;
-      for(let k=1;k<turns;k+=2)if(R()<.25+d*.4)addObs('o'+k,300,W,1)}
+      for(const k of mk)if(k%2===1&&R()<.25+d*.4)addObs('o'+k,300,W,1)}   /* only on laps that exist */
     else if(kind==='ramp'){// ramps up and down, jumps and drops
       const st=[['@','t'],['s',Math.round(rr(420,520))]];const n=3+Math.floor(R()*(1+d*3));let z=0,turnsLeft=1+Math.floor(R()*2);
       for(let k=0;k<n;k++){const t=pick(z>150?['down','down','jump','drop','flat']:['up','up','jump','down','drop','flat']);
@@ -760,7 +783,7 @@ function step(dt){
       if(b.type==='puck'&&G.ordered&&b.num&&b.num!==G.next){if(!b.rej){const d=Math.sqrt(d2),a=d>1?Math.atan2(-dy,-dx):Math.random()*6.28;b.vx=Math.cos(a)*750;b.vy=Math.sin(a)*750;b.x=h.x+Math.cos(a)*h.r;b.y=h.y+Math.sin(a)*h.r;b.rej=.5;banner(`Sink #${G.next} first`,'#ff5a6e');tone(150,.2,'square',.08,.7)}continue}
       sinkInto(b,h);break}}
     if(b.sink)continue;
-    for(const t of G.tunnels)if(t.p){const rx=b.x-t.x,ry=b.y-t.y,al=rx*t.idx+ry*t.idy,lat=-rx*t.idy+ry*t.idx;if(Math.abs(al)<b.r+8&&Math.abs(lat)<PR+30){if(b.type==='puck'&&Math.abs(lat)<PR+14&&b.vx*t.idx+b.vy*t.idy>0){b.sink={t:0,x:t.x+t.idx*20,y:t.y+t.idy*20,kind:'tunnel',tu:t,sp:hyp(b.vx,b.vy)};tone(240,.35,'sine',.12,2.2);break}else if(b.type!=='puck'){const v=b.vx*t.idx+b.vy*t.idy;if(v>0){b.vx-=t.idx*v*1.8;b.vy-=t.idy*v*1.8;b.x-=t.idx*(b.r+8-Math.abs(al)+1)*(al<0?1:-1)*0;hitSnd(Math.abs(v),'rail');spark(b.x,b.y,b.z,'#fff',5)}}}}else if(near(b,t,10)&&hyp(t.x-b.x,t.y-b.y)<t.r*.85){b.sink={t:0,x:t.x,y:t.y,kind:'tunnel',tu:t,sp:hyp(b.vx,b.vy)};spark(t.x,t.y,t.z,'#3ff0ff',12);tone(240,.35,'sine',.12,2.2);break}
+    for(const t of G.tunnels)if(t.p){const rx=b.x-t.x,ry=b.y-t.y,al=rx*t.idx+ry*t.idy,lat=-rx*t.idy+ry*t.idx;if(Math.abs(al)<b.r+8&&Math.abs(lat)<PR+30){if(b.type==='puck'&&Math.abs(lat)<PR+14&&b.vx*t.idx+b.vy*t.idy>0){b.sink={t:0,x:t.x+t.idx*20,y:t.y+t.idy*20,kind:'tunnel',tu:t,sp:hyp(b.vx,b.vy),vx:b.vx,vy:b.vy};tone(240,.35,'sine',.12,2.2);break}else if(b.type!=='puck'){const v=b.vx*t.idx+b.vy*t.idy;if(v>0){b.vx-=t.idx*v*1.8;b.vy-=t.idy*v*1.8;b.x-=t.idx*(b.r+8-Math.abs(al)+1)*(al<0?1:-1)*0;hitSnd(Math.abs(v),'rail');spark(b.x,b.y,b.z,'#fff',5)}}}}else if(near(b,t,10)&&hyp(t.x-b.x,t.y-b.y)<t.r*.85){b.sink={t:0,x:t.x,y:t.y,kind:'tunnel',tu:t,sp:hyp(b.vx,b.vy),vx:b.vx,vy:b.vy};spark(t.x,t.y,t.z,'#3ff0ff',12);tone(240,.35,'sine',.12,2.2);break}
     if(b.sink)continue;
     for(const w of G.wells)if(near(b,w,20)&&hyp(b.x-w.x,b.y-w.y)<w.core){fall(b,'Swallowed');break}
     if(b.sink)continue;
@@ -780,7 +803,11 @@ function sinkInto(b,h){if(!SIM&&b.type==='puck'&&b._bh===G.shotId&&G.pw&&G.pw.ma
 function fall(b,why){if(b.grp&&G.bodies.some(o=>o!==b&&o.grp===b.grp&&o.alive&&!o.sink)){b.sink={t:0,x:b.x,y:b.y,kind:'gone'};spark(b.x,b.y,b.z,'#ff9be0',10);return}if(b.twin){b.sink={t:0,x:b.x,y:b.y,kind:'gone'};return}b.sink={t:0,x:b.x,y:b.y,kind:'pit'};spark(b.x,b.y,b.z,null,14);tone(180,.4,'sine',.12,.4);if(!G.over){G.moves++;banner((why||'Fell through')+'  +1 move','#ff5a6e')}hud()}
 function endSink(b){const k=b.sink.kind;if(b.twin||(k==='gone'&&!b.grp)||(k==='gone'&&b.grp)){b.sink=null;b.alive=false;return}
   if(k==='tunnel'&&b.sink.tu.p&&b.type==='puck')G.t2=1;
-  if(k==='tunnel'){const t=b.sink.tu,sp=Math.max(900,b.sink.sp*.9);b.sink=null;b.x=t.ex+t.dx*(b.r+18);b.y=t.ey+t.dy*(b.r+18);b.z=t.ez;b.air=false;b.vz=0;b.gvz=0;b.vx=t.dx*sp;b.vy=t.dy*sp;b.cd=.5;b.tr=[];b.wt=[];spark(b.x,b.y,b.z,'#3ff0ff',16);tone(420,.25,'triangle',.12,.6);return}
+  if(k==='tunnel'){const t=b.sink.tu,K=b.sink;b.sink=null;
+    // comes out the way it went in: same speed (a little lost) and the same angle relative to the way through, so a crooked drop stays crooked
+    const sp=Math.max(240,K.sp*.85),ex=t.p?t.idx:t.dx,ey=t.p?t.idy:t.dy,vv=hyp(K.vx||0,K.vy||0)||1;let al=((K.vx||0)*ex+(K.vy||0)*ey)/vv,la=(-(K.vx||0)*ey+(K.vy||0)*ex)/vv;
+    if(!K.vx&&!K.vy){al=1;la=0}al=Math.max(Math.abs(al),.4);const n=hyp(al,la);al/=n;la/=n;
+    b.x=t.ex+t.dx*(b.r+18);b.y=t.ey+t.dy*(b.r+18);b.z=t.ez;b.air=false;b.vz=0;b.gvz=0;b.vx=(t.dx*al-t.dy*la)*sp;b.vy=(t.dy*al+t.dx*la)*sp;b.cd=.5;b.tr=[];b.wt=[];spark(b.x,b.y,b.z,'#3ff0ff',16);tone(420,.25,'triangle',.12,.6);return}
   b.sink=null;
   if(b.type==='puck'&&k==='hole'){b.alive=false;if(!pucksLeft())(G.free?freeDone():win());return}
   b.x=b.sx;b.y=b.sy;b.z=b.sz;b.air=false;b.vz=0;b.vx=b.vy=0;b.land=.35;b.tr=[];b.wt=[];
@@ -792,7 +819,7 @@ function undo(){if(!G||G.over||!G.hist||!G.hist.length)return;if(!G.free){const 
   fx=[];banner('Undo','#3ff0ff');tone(500,.12,'triangle',.08,.6);hud()}
 function resetStriker(){if(!G||G.over)return;const s=G.striker;s.sink=null;s.vz=0;s.gvz=0;G.hist=G.hist||[];G.hist.push(snap());let x=G.tee.x,y=G.tee.y;for(let k=0;k<60;k++){const a=k*2.4,r=k*9,xx=G.tee.x+Math.cos(a)*r,yy=G.tee.y+Math.sin(a)*r;if(under(xx,yy,G.tee.z+1)&&G.bodies.every(o=>o===s||!o.alive||hyp(o.x-xx,o.y-yy)>o.r+s.r+4)){x=xx;y=yy;break}}
   s.x=x;s.y=y;s.z=zAt(x,y);s.vx=s.vy=0;s.air=false;s.land=.35;s.tr=[];s.wt=[];s.alive=true;G.moves++;banner('Striker reset  +1 move','#ffd34a');tone(420,.15,'triangle',.08,1.4);hud()}
-function shoot(dx,dy,sp){if(G.zmode){G.zoom=G.zmode=false;ZP.clear();zg=null;$('#bZoom').classList.remove('on')}const s=G.striker;G.shotT=G.T;G.hist=G.hist||[];G.hist.push(snap());if(G._zen){G.pw.zen--;G._zen=0;achieve('master_shot')}if(G.hist.length>30)G.hist.shift();G.shotId=(G.shotId||0)+1;G.shotLive=1;G.shotSunk=0;G.foul=0;for(const b of G.bodies){b.sx=b.x;b.sy=b.y;b.sz=b.air?zAt(b.x,b.y):b.z}s.vx=dx*sp;s.vy=dy*sp;G.moves++;if(!SIM&&G.pw&&!G.free){if(G.pw.guide>0)G.pw.guide--;G.magShot=0;if(G.pw.magnet>0){G.magShot=G.shotId}if(G.pw.twin>0){G.pw.twin--;spawnTwin(dx,dy,sp)}pwHud();setTimeout(refillFree,0)}tone(240+sp/MAXV*200,.12,'triangle',.12,.5);buzz(8);hud()}
+function shoot(dx,dy,sp){if(!SIM)try{tutEvent('shot')}catch(e){}if(G.zmode){G.zoom=G.zmode=false;ZP.clear();zg=null;$('#bZoom').classList.remove('on')}const s=G.striker;G.shotT=G.T;G.hist=G.hist||[];G.hist.push(snap());if(G._zen){G.pw.zen--;G._zen=0;achieve('master_shot')}if(G.hist.length>30)G.hist.shift();G.shotId=(G.shotId||0)+1;G.shotLive=1;G.shotSunk=0;G.foul=0;for(const b of G.bodies){b.sx=b.x;b.sy=b.y;b.sz=b.air?zAt(b.x,b.y):b.z}s.vx=dx*sp;s.vy=dy*sp;G.moves++;if(!SIM&&G.pw&&!G.free){if(G.pw.guide>0)G.pw.guide--;G.magShot=0;if(G.pw.magnet>0){G.magShot=G.shotId}if(G.pw.twin>0){G.pw.twin--;spawnTwin(dx,dy,sp)}pwHud();setTimeout(refillFree,0)}tone(240+sp/MAXV*200,.12,'triangle',.12,.5);buzz(8);hud()}
 function stopStriker(){const s=G.striker;s.vx=s.vy=0;if(!s.air)s.vz=0;s.stopFx=.35;spark(s.x,s.y,s.z,'#ff5a6e',12);tone(160,.12,'square',.08,.5);buzz(15);G.moves++;hud()}
 /* ---- free play: Plasmora's carrom table, flat and top-down, same size, layout and glide ---- */
 function pastel(h,wh){h=((h%1)+1)%1;let r=.5+.5*Math.cos(6.2832*h),g=.5+.5*Math.cos(6.2832*(h-.333)),b=.5+.5*Math.cos(6.2832*(h-.667));r+=(1-r)*wh;g+=(1-g)*wh;b+=(1-b)*wh;return[r*255|0,g*255|0,b*255|0]}
@@ -1242,7 +1269,7 @@ function upright(){const m=ctx.getTransform(),sc=DPR*view.s;ctx.setTransform(sc,
 function viewBox(list){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const[x,y,z,m]of list){const[a,b]=proj(x,y,z);x0=Math.min(x0,a-m);y0=Math.min(y0,b-m);x1=Math.max(x1,a+m);y1=Math.max(y1,b+m)}return{x0,y0,x1,y1}}
 function courseBox(){const L=[];for(const S of G.surfs)for(const[x,y]of S.poly){L.push([x,y,S.z-(S.z>G.zmin+5?S.z-G.zmin+60:60),6]);L.push([x,y,(S.ramp?hAt(S,x,y):S.z)+40,10])}for(const h of G.holes)L.push([h.x,h.y,h.z+135,20]);return viewBox(L)}
 function insets(){const d=insets.el||(insets.el=Object.assign(document.body.appendChild(document.createElement('div')),{style:'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;padding:var(--sat) var(--sar) var(--sab) var(--sal)'})),c=getComputedStyle(d);return{t:parseFloat(c.paddingTop)||0,r:parseFloat(c.paddingRight)||0,b:parseFloat(c.paddingBottom)||0,l:parseFloat(c.paddingLeft)||0}}
-function layout(){if(!G)return;if(G.F){crLayout();return}view.rot=0;view.ux=0;view.uy=-1;const I=insets(),land=SW>SH*1.15,top=(land?70:88)+I.t,bot=6+I.b;view.top=top;view.aw=SW-6-I.l-I.r;view.ah=SH-top-bot;view.cx=I.l+3+view.aw/2;view.cy=top+view.ah/2;
+function layout(){if(!G)return;if(G.F){crLayout();return}view.rot=0;view.ux=0;view.uy=-1;const I=insets(),land=SW>SH*1.15,top=(land?70:88)+I.t+(tutAct()?92:0),bot=6+I.b;view.top=top;view.aw=SW-40-I.l-I.r;view.ah=SH-top-bot-16;view.cx=I.l+20+view.aw/2;view.cy=top+view.ah/2;
   G.pb=courseBox();view.sFit=Math.min(view.aw/(G.pb.x1-G.pb.x0),view.ah/(G.pb.y1-G.pb.y0));G.camT=camFrame();if(!view.s||view.snap){const t=G.introT>0?[(G.pb.x0+G.pb.x1)/2,(G.pb.y0+G.pb.y1)/2,view.sFit]:G.camT;view.bx=t[0];view.by=t[1];view.s=t[2];view.snap=0}}
 // the whole hole when it reads well; otherwise the striker (with room behind it), the pucks and the open holes
 // what the player is going for next: the nearest free puck, or the hole when the striker has to go in itself
@@ -1260,6 +1287,8 @@ function camAim(){if(G.free)return{yaw:0,tilt:58};const i=G.i;if(save.views&&sav
   // flat holes: square behind the start, turned 14°, tilt 48
   const fitAt=(yd,td)=>{const y=yd*Math.PI/180,t=td*Math.PI/180,cy=Math.cos(y),sy=Math.sin(y),fi=Math.sin(t),kz=Math.cos(t)*CAM0.height;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const S of G.surfs)for(const[x,yy]of S.poly)for(const z of[S.z-60,S.zt+40]){const a2=x*cy-yy*sy,b2=(x*sy+yy*cy)*fi-z*kz;x0=Math.min(x0,a2);y0=Math.min(y0,b2);x1=Math.max(x1,a2);y1=Math.max(y1,b2)}return Math.min((SW-6)/(x1-x0),(SH-94)/(y1-y0))};
   // flat holes: the side that shows the whole course biggest (start toward the bottom when it is close), turned 14°, tilt 48
+  // loop holes: look at the loops from an angle (not straight down the course), so they read as real loops
+  if(G.loops&&G.loops.length){let best=0,bs=-1e9;for(const o of[50,-50,130,-130]){const yd=base+o,sc=Math.log(fitAt(yd,36))-(Math.abs(o)>90?.35:0);if(sc>bs){bs=sc;best=yd}}return{yaw:((best%360)+360)%360,tilt:36}}
   if(zhi-zlo<150){let best=0,bs=-1e9;for(let q=0;q<4;q++)for(const o of[14,-14]){const yd=q*90+o,up=Math.cos((yd-base)*Math.PI/180),sc=Math.log(fitAt(yd,48))+.12*up+(o>0?.01:0);if(sc>bs){bs=sc;best=yd}}return{yaw:((best%360)+360)%360,tilt:48}}
   // holes with platforms at different heights: show the platforms off — the side where most cliff faces and ramps face the camera, a little lower (tilt 40), nothing hidden
   const t=40*Math.PI/180,fi=Math.sin(t),kz=Math.cos(t)*CAM0.height,keys=[[G.tee.x,G.tee.y,G.tee.z],...hs.map(h=>[h.x,h.y,h.z]),...G.bodies.filter(b=>b.type==='puck').map(b=>[b.x,b.y,b.z]),...G.tunnels.map(q=>[q.ex+q.dx*60,q.ey+q.dy*60,q.ez])];
@@ -1291,9 +1320,9 @@ function zMove(){if(!zg||zg.done)return;const P=[...ZP.values()];if(zg.two&&P.le
 // zoomed in: one finger still aims and shoots as normal; two fingers pinch to zoom and slide to look around. The view stays put until the magnifier is tapped again.
 const zOk=()=>G&&!G.F&&!G.setup&&!G.master&&scene==='game';
 cv.addEventListener('pointerdown',e=>{if(!zOk())return;ZP.set(e.pointerId,{x:e.clientX,y:e.clientY});if(ZP.size<2){zg=null;return}
-  e.stopImmediatePropagation();drag=null;ptrs.clear();if(!G.zmode){G.zoom=G.zmode=true;$('#bZoom').classList.add('on')}try{cv.setPointerCapture(e.pointerId)}catch(_){}zStart()},true);
+  e.stopImmediatePropagation();if(drag&&!drag.fake&&drag.pow>0)G.tapX={t:performance.now(),s0:view.s,bx:view.bx,by:view.by,z:G.zmode};drag=null;ptrs.clear();if(!G.zmode){G.zoom=G.zmode=true;$('#bZoom').classList.add('on')}try{cv.setPointerCapture(e.pointerId)}catch(_){}zStart()},true);
 cv.addEventListener('pointermove',e=>{if(!(zOk()&&ZP.has(e.pointerId)))return;ZP.set(e.pointerId,{x:e.clientX,y:e.clientY});if(zg&&zg.two){e.stopImmediatePropagation();zMove()}},true);
-const zUp=e=>{if(!zOk())return;const was=zg&&zg.two;ZP.delete(e.pointerId);if(was){e.stopImmediatePropagation();zg=ZP.size>=2?(zStart(),zg):{two:1,done:1};drag=null}if(!ZP.size)zg=null};
+const zUp=e=>{if(!zOk())return;const was=zg&&zg.two;ZP.delete(e.pointerId);const X=G.tapX;if(X&&was){G.tapX=null;if(performance.now()-X.t<400&&Math.abs(view.s/X.s0-1)<.1){view.s=X.s0;view.bx=X.bx;view.by=X.by;if(!X.z){G.zoom=G.zmode=false;$('#bZoom').classList.remove('on')}banner('Shot cancelled','#8fe9ff');buzz(10);tutEvent('cancel')}}if(was){e.stopImmediatePropagation();zg=ZP.size>=2?(zStart(),zg):{two:1,done:1};drag=null}if(!ZP.size)zg=null};
 cv.addEventListener('pointerup',zUp,true);cv.addEventListener('pointercancel',zUp,true);
 cv.addEventListener('wheel',e=>{if(!zOk())return;if(!G.zmode){G.zoom=G.zmode=true;$('#bZoom').classList.add('on')}e.preventDefault();const[lo,hi]=zLimits(),wx=(e.clientX-view.cx)/view.s+view.bx,wy=(e.clientY-view.cy)/view.s+view.by;view.s=clamp(view.s*Math.exp(-e.deltaY*.0015),lo,hi);view.bx=wx-(e.clientX-view.cx)/view.s;view.by=wy-(e.clientY-view.cy)/view.s},{passive:false});
 // keep the button where the course isn't: top left unless the course is under it, then top right
@@ -1305,7 +1334,7 @@ cv.addEventListener('pointerdown',e=>{if(scene!=='levels')return;MAP.drag={id:e.
 cv.addEventListener('pointermove',e=>{const d=MAP.drag;if(!d||e.pointerId!==d.id)return;const dy=e.clientY-d.y;d.moved=Math.max(d.moved,Math.abs(dy),Math.abs(e.clientX-d.x));MAP.scroll=clamp(d.s0+dy,0,MAP.maxScroll);const n=performance.now();MAP.v=(e.clientY-d.ly)/Math.max(1,n-d.t)*1000;d.t=n;d.ly=e.clientY});
 cv.addEventListener('pointerup',e=>{const d=MAP.drag;if(!d||e.pointerId!==d.id)return;MAP.drag=null;if(d.moved<9){MAP.v=0;ac();mapTap(e.clientX,e.clientY)}else if(performance.now()-d.t>90)MAP.v=0});
 cv.addEventListener('pointerdown',e=>{if(G&&G.master)return;if(G&&G.F&&scene==='game'){ac();crDown(e);return}if(G&&G.over&&G.won&&!G.free){ac();G.i<LEVELS.length-1?preLevel(G.i+1):showLevels();return}if(G&&G.setup){G.pan={x:e.clientX,y:e.clientY,bx:view.bx,by:view.by};return}ac();ptrs.set(e.pointerId,1);if(ptrs.size>1)return;if(!G||G.over||G.paused)return;if(G.introT>0){G.introT=0;return}const s=G.striker;if(!s.alive||s.sink||s.land>0)return;if(G.moves>=MX())return;const p=toWorld(e.clientX,e.clientY),[px,py]=proj(s.x,s.y,s.z);cv.setPointerCapture(e.pointerId);drag={id:e.pointerId,sx:e.clientX,sy:e.clientY,moved:0,onS:hyp(p.x-px,p.y-py)<s.r*2.4,dx:0,dy:0,pow:0}});
-cv.addEventListener('pointermove',e=>{if(G&&G.F){crMove(e);return}if(!drag||e.pointerId!==drag.id)return;const sx=drag.sx-e.clientX,sy=drag.sy-e.clientY,l=hyp(sx,sy);drag.moved=Math.max(drag.moved,l);const vv=sy/FI,wx=sx*CY+vv*SY,wy=-sx*SY+vv*CY,wl=hyp(wx,wy)||1;drag.pow=l<14?0:clamp(MINV+(MAXV-MINV)*Math.min(1,(l-14)/(Math.min(SW,SH)*.55)),MINV,MAXV);if(l>1){drag.dx=wx/wl;drag.dy=wy/wl}});
+cv.addEventListener('pointermove',e=>{if(G&&G.F){crMove(e);return}if(!drag||e.pointerId!==drag.id)return;const sx=drag.sx-e.clientX,sy=drag.sy-e.clientY,l=hyp(sx,sy);drag.moved=Math.max(drag.moved,l);const vv=sy/FI,wx=sx*CY+vv*SY,wy=-sx*SY+vv*CY,wl=hyp(wx,wy)||1;drag.pow=l<14?0:clamp(MINV+(MAXV-MINV)*Math.min(1,(l-14)/(Math.min(SW,SH)*.55)),MINV,MAXV);if(drag.pow>0&&!drag.tut){drag.tut=1;tutEvent('drag')}if(l>1){drag.dx=wx/wl;drag.dy=wy/wl}});
 const end=e=>{if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;if(!G||G.over||G.paused)return;const s=G.striker;if(!s.alive||s.sink)return;
   if(d.moved<10){if(d.onS&&(s.vx||s.vy))stopStriker();return}
   if(d.pow>0&&G.moves<MX()){if(G.pw&&G.pw.zen>0&&!G.free)masterShot(d.dx,d.dy,d.pow);else shoot(d.dx,d.dy,d.pow)}};
@@ -1470,7 +1499,7 @@ function drawLoop(l){const px=-l.dy,py=l.dx,N=64,hue=TT*.15,T=16,wring=(sd,h0=0)
   const WR=[wring(-1,10),wring(1,10)];
   const hid=(P,i)=>{const d=ctD(WR[P===RA?0:1][i]);for(let j=0;j<N;j++){if(Math.abs(j-i)<=10||segMin[j]<=d+30)continue;const[x,y]=P[i];if(pip(x,y,[A[j],A[j+1],B[j+1],B[j]])||pip(x,y,[A2[j],A2[j+1],B2[j+1],B2[j]]))return true}return false};
   ctx.lineCap='butt';ctx.lineJoin='round';
-  for(const P of[RA,RB]){const vis=P.map((_,i)=>!hid(P,i));ctx.beginPath();let on=false;for(let i=0;i<=N;i++){if(vis[i]&&(i===0||vis[i-1]||true)){const[x,y]=P[i];if(on)ctx.lineTo(x,y);else{ctx.moveTo(x,y);on=true}}else on=false;if(!vis[i])on=false}
+  for(const P of[RA,RB]){const vis=P.map((_,i)=>!hid(P,i));{let i=0;while(i<=N){if(!vis[i]){i++;continue}let j=i;while(j<=N&&vis[j])j++;if(j-i<9)for(let q=i;q<j;q++)vis[q]=false;i=j}}/* no stray slivers of rail peeking out */ctx.beginPath();let on=false;for(let i=0;i<=N;i++){if(vis[i]&&(i===0||vis[i-1]||true)){const[x,y]=P[i];if(on)ctx.lineTo(x,y);else{ctx.moveTo(x,y);on=true}}else on=false;if(!vis[i])on=false}
     for(const[w,al]of[[24,.1],[9,.3],[3.2,1]]){let st;if(ctx.createConicGradient){st=ctx.createConicGradient(0,C[0],C[1]);for(let q=0;q<=12;q++)st.addColorStop(q/12,tc(hue+q/12,al,.3))}else st=tc(hue,al,.3);ctx.strokeStyle=st;ctx.lineWidth=w;ctx.stroke()}}
   ctx.lineCap='round'}
 function drawArch(x,y,dx,dy,z,W,R,col){const px=-dy,py=dx,H=R+26,bx=x,by=y;const box=[[bx-px*W,by-py*W],[bx+px*W,by+py*W],[bx+px*W-dx*40,by+py*W-dy*40],[bx-px*W-dx*40,by-py*W-dy*40]];
@@ -1595,13 +1624,13 @@ function clearLine(a,b){const n=Math.ceil(hyp(b.x-a.x,b.y-a.y)/12);for(let i=1;i
     for(const o of G.bodies)if(o!==a&&o!==b&&o.alive&&hyp(o.x-x,o.y-y)<o.r+a.r)return false}return true}
 // Master Shot: work out the best shot near yours, then swing the aim line over to it (slow, golden), then fire
 function masterShot(dx,dy,sp){const a0=Math.atan2(dy,dx);
-  G.master={t:0,a0,cur:a0,tgt:a0,p0:sp,dur:1.2,S:zenSearch(dx,dy,sp)};drag={id:-1,fake:1,moved:99,dx,dy,pow:sp};banner('Master Shot','#ffd34a');tone(392,.5,'sine',.1,2);tone(587,.6,'triangle',.06,1.5);buzz(20)}
+  G.master={t:0,w0:performance.now(),a0,cur:a0,tgt:a0,p0:sp,dur:1.2,S:zenSearch(dx,dy,sp)};drag={id:-1,fake:1,moved:99,dx,dy,pow:sp};banner('Master Shot','#ffd34a');tone(392,.5,'sine',.1,2);tone(587,.6,'triangle',.06,1.5);buzz(20)}
 // the aim line swings to the best shot found so far while the search runs (a few tries per frame), then fires at your power
-function masterTick(dt){const M=G.master;M.t+=dt;const S=M.S;if(!S.done&&M.t<3.2)S.step(8);
+function masterTick(dt){const M=G.master;M.t+=dt;const S=M.S,wall=(performance.now()-M.w0)/1000;if(!S.done&&wall<1.5)S.step(6);if(wall>=1.5)S.done=true;
   if(S.best){let t=S.best.a;while(t-M.cur>Math.PI)t-=6.2832;while(t-M.cur<-Math.PI)t+=6.2832;if(Math.abs(t-M.tgt)>.002)tone(900+Math.random()*400,.03,'sine',.035);M.tgt=t}
   const lag=M.t<.2?0:Math.min(1,dt*7);M.cur+=(M.tgt-M.cur)*lag;drag.dx=Math.cos(M.cur);drag.dy=Math.sin(M.cur);drag.pow=M.p0;
-  const ready=(S.done||M.t>=3.2)&&M.t>=1.1&&Math.abs(M.tgt-M.cur)<.01;
-  if(ready||M.t>4){G.master=null;drag=null;G._zen=1;G.zenFx={t:1};shoot(Math.cos(M.tgt),Math.sin(M.tgt),M.p0);tone(1318,.25,'triangle',.12,.8)}}
+  const ready=S.done&&(M.t>=1.1||wall>=1.1)&&Math.abs(M.tgt-M.cur)<.01;
+  if(ready||wall>2.6){G.master=null;drag=null;G._zen=1;G.zenFx={t:1};shoot(Math.cos(M.tgt),Math.sin(M.tgt),M.p0);tone(1318,.25,'triangle',.12,.8)}}
 
 // after a Master Shot the puck rides the course's centre line toward the hole, then goes straight in; speed is never added
 function homing(dt){const PS=G.L.paths||[];
@@ -1685,7 +1714,7 @@ function zenSearch(dx,dy,sp){const a0=Math.atan2(dy,dx),keep={T:G.T,sw:Object.as
   const run=a=>{const s=G.striker;s.vx=Math.cos(a)*v;s.vy=Math.sin(a)*v;G.moves++;let t=0;while(t<7&&!(t>.15&&still())){for(let k=0;k<4;k++)step(1/240);t+=1/60}
     let d=0;for(const b of G.bodies)if(b.type==='puck'&&b.alive&&!b.sink){let m=1e6;for(const h of G.holes)if(!h.full)m=Math.min(m,pathDist(b.x,b.y,b.z,h));d+=m}
     const st=G.striker,lost=st.sink||!st.alive?300:0;let sn=0;if(st.alive&&!st.sink){let m=1e9;for(const b of G.bodies)if(b.type==='puck'&&b.alive&&!b.sink)m=Math.min(m,pathDist(st.x,st.y,st.z,b));if(m<1e9)sn=m*.3}return pucksLeft()*1e5+d+lost+sn};
-  const angs=[];for(let i=0;i<72;i++)angs.push(a0+i/72*6.2832);let phase=0,best=null;
+  const angs=[a0];for(let i=1;i<=36;i++){angs.push(a0+i/72*6.2832);if(i<36)angs.push(a0-i/72*6.2832)}/* nearest your aim first, so a slow phone still finds a good shot */let phase=0,best=null;
   const S={best:null,done:false,tries:0,step(ms){if(S.done)return;const t=performance.now(),sf=fx,sb=banners;SIM=1;fx=[];banners=[];
     try{while(performance.now()-t<ms){if(!angs.length){if(best&&phase<2){const c=best.a;(phase===0?[-.04,-.025,-.012,-.006,.006,.012,.025,.04]:[-.003,-.0015,.0015,.003]).forEach(d=>angs.push(c+d));phase++}else{S.done=true;break}}
         const a=angs.shift(),r=run(a);restore();S.tries++;if(!best||r<best.r-.5){best={r,a,v};S.best=best}
@@ -1702,6 +1731,12 @@ function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h
 function render(){
   ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,SW,SH);if(!G){if(MAP.built)drawMap();return}if(G.F){crRender();return}
   ctx.save();ctx.translate(view.cx,view.cy);ctx.rotate(view.rot);ctx.scale(view.s,view.s);ctx.translate(-view.bx,-view.by);
+  // tunnel links: a soft arc drawn BEHIND the platforms (they cover it), bowing away from the course, with light flowing along it
+  if(G.tunnels&&G.tunnels.length&&!G.setup){const cx0=(G.pb.x0+G.pb.x1)/2,cy0=(G.pb.y0+G.pb.y1)/2;
+    for(const t of G.tunnels){const a=proj(t.x,t.y,t.z-20),b=proj(t.ex,t.ey,t.ez+30),mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,L=hyp(b[0]-a[0],b[1]-a[1])||1;let nx=-(b[1]-a[1])/L,ny=(b[0]-a[0])/L;if(nx*(mx-cx0)+ny*(my-cy0)<0){nx=-nx;ny=-ny}
+      const k=L*.3+30,qx=mx+nx*k,qy=my+ny*k;ctx.lineCap='round';
+      for(const[w,al]of[[10,.08],[3,.35]]){ctx.strokeStyle=`rgba(63,240,255,${al})`;ctx.lineWidth=w/view.s;ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.quadraticCurveTo(qx,qy,b[0],b[1]);ctx.stroke()}
+      ctx.setLineDash([2/view.s,22/view.s]);ctx.lineDashOffset=-TT*60/view.s;ctx.strokeStyle='rgba(160,250,255,.9)';ctx.lineWidth=5/view.s;ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.quadraticCurveTo(qx,qy,b[0],b[1]);ctx.stroke();ctx.setLineDash([])}}
   const D=[SY,CY],order=G.order&&G.orderKey===CY+'|'+SY?G.order:(G.orderKey=CY+'|'+SY,G.order=G.surfs.slice().sort((a,b)=>((a.z+a.zt)/2-(b.z+b.zt)/2)||(((a.bb[0]+a.bb[2])*D[0]+(a.bb[1]+a.bb[3])*D[1])-((b.bb[0]+b.bb[2])*D[0]+(b.bb[1]+b.bb[3])*D[1]))));
   const key=[view.s.toFixed(4),view.bx.toFixed(1),view.by.toFixed(1),SW,SH,DPR,CY.toFixed(4),SY.toFixed(4),FI.toFixed(4),G.setup?1:0].join('|');
   if(key===CACHE.last&&!G.setup){if(CACHE.key!==key||CACHE.g!==G){buildCache(order,key);CACHE.compKey=null}ctx.save();ctx.setTransform(1,0,0,1,0,0);
@@ -1716,7 +1751,6 @@ function render(){
     ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(CACHE.tmp,0,0);ctx.restore();CACHE.compKey=null;DMODE='dyn';for(const S of order)drawSurface(S);DMODE='all'}
   CACHE.last=key;
   for(const l of G.loops.slice().sort((a,b)=>(a.x*SY+a.y*CY)-(b.x*SY+b.y*CY)))drawLoop(l);
-  for(const t of G.tunnels){const a=proj(t.x,t.y,t.z-30),b=proj(t.ex,t.ey,t.ez+40);ctx.setLineDash([6,14]);ctx.lineDashOffset=-TT*50;ctx.strokeStyle='rgba(63,240,255,.28)';ctx.lineWidth=4;seg(...a,...b);ctx.setLineDash([])}
   for(const f of G.flares){const[x,y]=proj(f.x,f.y,f.z+10);ctx.save();ctx.translate(x,y);ctx.scale(1,FY);ctx.translate(-x,-y);const g=ctx.createRadialGradient(x,y,0,x,y,70);g.addColorStop(0,`rgba(255,255,255,${f.t*f.a*.9})`);g.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,70,0,6.2832);ctx.fill();ctx.restore()}
   groundTrails();
   if(G.pw&&(G.pw.magnet>0||(G.magShot&&G.magShot===G.shotId)))for(const h of G.holes){if(h.full)continue;const[x,y]=proj(h.x,h.y,h.z);ctx.save();ctx.translate(x,y);ctx.scale(1,FY);const g=ctx.createRadialGradient(0,0,h.r,0,0,BHR);g.addColorStop(0,'rgba(120,60,255,.28)');g.addColorStop(1,'rgba(120,60,255,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,BHR,0,6.2832);ctx.fill();ctx.rotate(-TT*1.5);ctx.strokeStyle='rgba(190,150,255,.55)';ctx.lineWidth=3/view.s;ctx.setLineDash([22,18]);ctx.beginPath();ctx.arc(0,0,BHR,0,6.2832);ctx.stroke();for(let q=1;q<4;q++){ctx.globalAlpha=.25;ctx.beginPath();ctx.arc(0,0,BHR*q/4,0,6.2832);ctx.stroke()}ctx.setLineDash([]);ctx.globalAlpha=1;ctx.restore()}
@@ -1757,7 +1791,7 @@ function aim(){const s=G.striker,dx=drag.dx,dy=drag.dy,p=(drag.pow-MINV)/(MAXV-M
 
 /* ================= loop ================= */
 let last=performance.now();
-function frame(now){if(save.eco&&now-last<15){requestAnimationFrame(frame);return}const dt=Math.min(.05,(now-last)/1000);last=now;TT+=dt;if(scene==='game'&&G&&TT-(zoomSide._t||0)>.3){zoomSide._t=TT;zoomSide()}
+function frame(now){if(save.eco&&now-last<15){requestAnimationFrame(frame);return}const dt=Math.min(.05,(now-last)/1000);last=now;TT+=dt;if(scene==='game'&&G&&TT-(zoomSide._t||0)>.3){zoomSide._t=TT;zoomSide()}if(TT-(tutShow._t||0)>.25){tutShow._t=TT;try{tutShow()}catch(e){}}
   if(G&&G.F){if(!G.paused)crStep(dt);if(NET)netTick()}
   else{if(G){if(G.introT>0)G.introT-=dt;camera(dt)}
   if(!G&&MAP.built){if(scene==='home'){MAP.scroll=(Math.sin(TT*.05)*.5+.5)*Math.min(MAP.maxScroll,SH*1.6)}else if(!MAP.drag){MAP.scroll+=MAP.v*dt;if(MAP.scroll<0||MAP.scroll>MAP.maxScroll){MAP.scroll=clamp(MAP.scroll,0,MAP.maxScroll);MAP.v=0}MAP.v*=Math.exp(-dt*3.2);if(Math.abs(MAP.v)<5)MAP.v=0;const lo=0,hi=MAP.maxScroll;if(MAP.scroll<lo)MAP.scroll+=(lo-MAP.scroll)*Math.min(1,dt*8);if(MAP.scroll>hi)MAP.scroll+=(hi-MAP.scroll)*Math.min(1,dt*8)}}
@@ -2014,6 +2048,24 @@ function autoPlay(i,cap){start(i);G.introT=0;const max=cap||G.L.max;let moves=0;
     moves++;const st=G.striker;res.log=res.log||[];const pk2=G.bodies.find(b=>b.type==='puck'&&b.alive&&!b.sink);res.log.push([Math.round(best.r),st.alive?1:0,st.sink?1:0,pk2?Math.round(pathDist(pk2.x,pk2.y,pk2.z,G.holes[0])):0]);
     if(pucksLeft()===0){res.won=1;break}}
   res.moves=moves;res.left=pucksLeft();return res}
+
+/* ---- coaching on holes 1-3: how to pull a shot from anywhere, power it, steer the line, and cancel ---- */
+const TUT={0:[{t:'<b>Swipe anywhere</b> on the screen and pull back to aim.<small>No need to touch the striker</small>',a:'pull',until:'drag'},
+              {t:'The line shows where it will go. <b>Pull further</b> to fill the power ring, then let go.',until:'shot'}],
+           1:[{t:'Pull back to aim, then <b>tap anywhere with a second finger</b> to cancel the shot.',a:'cancel',until:'cancel'},
+              {t:'Shot cancelled. Nothing used. Now <b>pull and let go</b> for real.',until:'shot'}],
+           2:[{t:'While you pull, <b>slide your finger sideways</b> to swing the line onto the puck.',a:'steer',until:'shot'}]};
+const TUTS={i:-1,k:0,on:false};
+function tutAct(){if(!G||G.free||G.F||scene!=='game'||!(G.i in TUT)||(save.tut&&save.tut[G.i]))return null;return TUT[G.i]}
+function tutShow(){if(G&&TUTS.i!==G.i){TUTS.i=G.i;TUTS.k=0;TUTS.on=false}const T=tutAct(),c=$('#coach'),d1=$('#td1'),d2=$('#td2');if(!T||TUTS.k>=T.length||G.introT>0||G.over){c.classList.remove('on');d1.className=d2.className='tdot';TUTS.on=false;return}
+  const st=T[TUTS.k];if(TUTS.on===st)return;TUTS.on=st;c.innerHTML=st.t;c.classList.add('on');d1.className=d2.className='tdot';
+  const x=SW/2,y=SH*.42;d1.style.left=x+'px';d1.style.top=y+'px';d2.style.left=(x+SW*.22)+'px';d2.style.top=(y-SH*.06)+'px';
+  if(st.a==='pull')d1.className='tdot pull';else if(st.a==='steer')d1.className='tdot steer';else if(st.a==='cancel'){d1.className='tdot hold';d2.className='tdot tap'}}
+function tutEvent(ev){const T=tutAct();if(!T)return;if(TUTS.i!==G.i){TUTS.i=G.i;TUTS.k=0}const st=T[TUTS.k];if(!st)return;
+  if(st.until===ev||(ev==='shot'&&st.until!=='cancel')){TUTS.k++;TUTS.on=false;if(TUTS.k>=T.length||ev==='shot'){save.tut=save.tut||{};save.tut[G.i]=1;persist();TUTS.k=T.length;setTimeout(()=>{try{layout()}catch(e){}},900)}}
+  if(G.i===1&&ev==='shot'&&TUTS.k<T.length)TUTS.k=T.length;tutShow()}
+// leaving the app mid-touch: forget every finger and any aim in progress, so coming back starts clean
+document.addEventListener('visibilitychange',()=>{try{if(document.hidden){if(typeof ptrs!=='undefined')ptrs.clear();gest=null;if(drag&&!drag.fake)drag=null;if(MAP)MAP.drag=null;if(G){G.pan=null;G.zDrag=null}}else last=performance.now()}catch(e){}});
 window.__pt={proj:(...a)=>proj(...a),setupAngle:()=>setupAngle(),railStyle,get view(){return view},pathDist,zenSearch,LEVELS,autoPlay,genLevel,starSfx,win,drawPrediction,takeSnap,applySnap,setDrag:v=>{drag=v},predict,MAP,masterShot,preLevel,earnBooster,getPower,zenAim,placeOrbs,freeStart,crStep,render,camFrame,get view(){return view},step,still,pucksLeft:()=>pucksLeft(),start,shoot,get G(){return G},LEVELS,under,zAt,integrate};
 resize();show('home');requestAnimationFrame(frame);
 }
